@@ -8,6 +8,7 @@ coverage
 .env*
 
 # Python, for the data build
+data/downloads
 .venv
 __pycache__
 

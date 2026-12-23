@@ -3,7 +3,7 @@ import type { Spot } from '../game/score.ts'
 /**
  * The play area, clockwise from the northwest. The north and south edges are the two lines in the
  * spec, near 34th St and Chambers St. The other edges run down the middle of the two rivers.
- * The box around it is also in data/build.py.
+ * The same outline is in data/build.py.
  */
 export const OUTLINE: Spot[] = [
   { lat: 40.7615, lon: -74.015 },

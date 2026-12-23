@@ -21,13 +21,11 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 | 2 | Bar of the day | Phones in different time zones show the same bar on the same date, and 14 days in a row give 14 different bars. |
 | 3 | Start screen | It shows the date and one card, and loads nothing from the game until the card is tapped. |
 | 4 | Map | Known parks are green and the Hudson is blue exactly where they should be, neighborhood names show, and every file loads. |
-| 5 | No answers in the map | The map files hold only land, water, parks and streets, and no bar's name appears in them. |
+| 5 | No answers in the map | The map files hold only land, water, parks and streets, and no bar's name appears in them, except as the name of a street. |
 | 6 | Pin | The first tap zooms in and drops a pin on the tapped spot, another tap moves it, and tapping the pin removes it. |
 | 7 | Hot or cold | Guesses at five known distances show the five temperatures, the next guess says hotter or colder, and no distance is shown. |
 | 8 | Final score | The round ends after three guesses or right away on a bullseye, the score matches the formula, and the real spot appears in the right place. |
 | 9 | Saved result | A refresh keeps used guesses and finished scores, and the next day starts fresh. |
-
-The first version uses a starter list of 14 bars. Feature 10 replaces it with the full list.
 
 ## Finish the bar game
 

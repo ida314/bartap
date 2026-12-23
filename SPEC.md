@@ -63,7 +63,7 @@ In a simulation on the real bar locations, players who knew the area scored a me
 
 ### Which bars come up
 
-Any bar on the list can come up, in random order, with no repeats until all have been used. Bars that share a name with another place are skipped, because there would be more than one right answer. That leaves about 610 bars, or about 20 months.
+Any bar on the list can come up, in random order, with no repeats until all have been used. Bars that share a name with another place are skipped, because there would be more than one right answer. That leaves 618 bars, or about 20 months. Names are shown as they are, even when they give away the neighborhood or the street. That's part of the game.
 
 ## Game 2: today's zone
 
@@ -162,7 +162,7 @@ No more than two things ever move on their own, and nothing loops near the pin o
 
 MapLibre GL JS draws the map from a Protomaps extract of OpenStreetMap, cut to the play area at zooms 11 to 15. The map is turned 29 degrees so the avenues run straight up. Players can drag and zoom, but not rotate, and can't leave the play area. Taps outside it do nothing.
 
-The extract is split into 68 small files, about 1.7 MB in total when compressed, with the largest at 82 KB. They hold only land, water, parks and streets, so the name of a bar can't be found in them. This is a one-time step in the data build. Phones download only the few files they need, and any host can serve them.
+The extract is split into 68 small files, about 1.7 MB in total when compressed, with the largest at 82 KB. They hold only land, water, parks and streets, so no bar is in them. A few bars share their name with a street, like Chambers on Chambers St. This is a one-time step in the data build. Phones download only the few files they need, and any host can serve them.
 
 ### What the map shows
 
@@ -207,12 +207,12 @@ Google's data is not used. Its [terms](https://developers.google.com/maps/docume
 2. **Require a record.** An OpenStreetMap or Overture place must match an active liquor license or food permit. Anything Overture marks as permanently closed is dropped, and so is any Overture place with a confidence below 0.5.
 3. **Add what's missing.** A food permit that matches nothing else becomes its own place, unless the name looks like a company, caterer or staff cafeteria.
 4. **Skip licenses that aren't places to eat or drink,** such as grocery and liquor stores, wholesalers, temporary permits and boats.
-5. **Merge duplicates** within 60 m and keep every name, so any of them works in the zone game.
+5. **Merge duplicates** within 60 m and keep every name, so any of them works in the zone game. If one of them is a bar, its name is the one shown.
 6. **Mark the bars.** A place is a bar if OpenStreetMap says bar, pub, nightclub or beer garden. It is also a bar if Overture calls it a drinking venue with at least 0.9 confidence and it has a liquor license. Hookah and juice bars don't count.
 
 A small `overrides.json` file corrects the few places the rules get wrong, for example one bar listed under two names (Vazacs Horseshoe Bar and 7B Bar). It is optional, and nobody has to review the full list.
 
-The prototype gave 5,782 places, including 670 bars. Of those bars, 612 have a name no other place shares.
+The list has 5,546 places, including 656 bars. Of those bars, 618 have a name no other place shares.
 
 ### Checks the build must pass
 

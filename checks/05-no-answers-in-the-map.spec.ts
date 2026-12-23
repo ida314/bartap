@@ -5,23 +5,29 @@ import { barNames } from './helpers.ts'
 const folder = new URL('../public/map/v1/', import.meta.url)
 const tiles = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((file) => /^\d+\/\d+\/\d+\.pbf$/.test(file))
 
-test('the map files hold only land, water, parks and streets, and no bar’s name', () => {
+test('the map files hold only land, water, parks and streets, and nothing but a street is named like a bar', () => {
   expect(tiles.length).toBeGreaterThan(0)
   const layers = new Set<string>()
-  const texts = new Set<string>()
+  const streets = new Set<string>()
+  const otherNames = new Set<string>()
   for (const tile of tiles) {
     for (const layer of fields(readFileSync(new URL(tile, folder)))) {
-      for (const { number, bytes } of fields(layer.bytes)) {
-        if (number === 1) layers.add(text(bytes))
+      const parts = fields(layer.bytes)
+      const layerName = text(parts.find(({ number }) => number === 1)!.bytes)
+      layers.add(layerName)
+      const names = layerName === 'roads' ? streets : otherNames
+      for (const { number, bytes } of parts) {
         // A layer keeps its texts in field 4, one per entry.
-        if (number === 4) for (const value of fields(bytes)) if (value.number === 1) texts.add(plain(text(value.bytes)))
+        if (number === 4) for (const value of fields(bytes)) if (value.number === 1) names.add(plain(text(value.bytes)))
       }
     }
   }
   expect([...layers].sort()).toEqual(['earth', 'landuse', 'roads', 'water'])
-  // Proof that this reads the texts: a street that must be there.
-  expect(texts).toContain('west 4th street')
-  expect(barNames.filter((name) => [...texts].some((found) => found.includes(plain(name))))).toEqual([])
+  // Proof that this reads the texts: a street and a river that must be there.
+  expect(streets).toContain('west 4th street')
+  expect(otherNames).toContain('hudson river')
+  // A bar can share its name with a street, like Chambers on Chambers St. Any other match is a bar that slipped in.
+  expect(barNames.filter((name) => otherNames.has(plain(name)))).toEqual([])
 })
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)

@@ -21,7 +21,8 @@ npm run lint                     # check code style with oxlint
 npm run typecheck                # check types
 npm run build                    # check types, then build the site into dist/
 npm run check                    # lint, unit tests, build and every feature check
-uv run data/build.py             # download the map again and rebuild public/data and public/map
+uv run data/build.py places      # rebuild the lists in public/data, for example after a change to overrides.json
+uv run data/build.py             # rebuild the lists, then download the map again into public/map
 ```
 
 `npm run check` must pass before every commit.
