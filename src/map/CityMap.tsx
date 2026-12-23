@@ -1,0 +1,115 @@
+import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { createContext, type ReactNode, type Ref, use, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { Spot } from '../game/score.ts'
+import { isInPlayArea } from './area.ts'
+import { AIM_ZOOM, BEARING, type Camera, cameraFor, keepInside } from './camera.ts'
+import { cityStyle } from './style.ts'
+
+maplibregl.setWorkerUrl(workerUrl)
+
+const MapContext = createContext<maplibregl.Map | null>(null)
+
+export interface CityMapControls {
+  /** Moves the camera to fit these spots, or the whole play area if there are none. */
+  show(spots: Spot[]): void
+  /** Zooms in on a spot and says whether it had to. If the map is already close, it stays put. */
+  zoomInOn(spot: Spot): boolean
+}
+
+interface CityMapProps {
+  ref: Ref<CityMapControls>
+  /** What the camera shows at first. */
+  start: Spot[]
+  onTap: (spot: Spot) => void
+  /** Markers. */
+  children?: ReactNode
+}
+
+export function CityMap({ ref, start, onTap, children }: CityMapProps) {
+  const container = useRef<HTMLDivElement>(null)
+  const shown = useRef(start)
+  const [map, setMap] = useState<maplibregl.Map | null>(null)
+  const [busy, setBusy] = useState(true)
+  const handleTap = useEffectEvent(onTap)
+
+  useEffect(() => {
+    const box = container.current!
+    const size = () => ({ width: box.clientWidth, height: box.clientHeight })
+    const map = new maplibregl.Map({
+      container: box,
+      style: cityStyle(new URL(`${import.meta.env.BASE_URL}map/v1/`, document.baseURI).href),
+      bearing: BEARING,
+      ...toMapLibre(cameraFor(shown.current, size())),
+      transformConstrain: ({ lat, lng }, zoom) => toMapLibre(keepInside({ center: { lat, lon: lng }, zoom }, size())),
+      dragRotate: false,
+      touchPitch: false,
+      doubleClickZoom: false,
+      // How long names take to fade in.
+      fadeDuration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+      attributionControl: { compact: false },
+      locale: { 'Map.Title': 'Map of lower Manhattan' },
+    })
+    map.touchZoomRotate.disableRotation()
+    map.keyboard.disableRotation()
+    map.on('movestart', () => setBusy(true))
+    map.on('idle', () => setBusy(false))
+    map.on('resize', () => map.jumpTo(toMapLibre(cameraFor(shown.current, size()))))
+    map.on('click', ({ lngLat, originalEvent }) => {
+      const spot = { lat: lngLat.lat, lon: lngLat.lng }
+      // A tap on a marker also arrives here, but it isn't meant for the map.
+      if (originalEvent.target === map.getCanvas() && isInPlayArea(spot)) handleTap(spot)
+    })
+    setMap(map)
+    return () => map.remove()
+  }, [])
+
+  useImperativeHandle(ref, () => {
+    function show(spots: Spot[]) {
+      shown.current = spots
+      const { clientWidth: width, clientHeight: height } = container.current!
+      map?.easeTo({ ...toMapLibre(cameraFor(spots, { width, height })), duration: 800, easing: easeInOut })
+    }
+    function zoomInOn(spot: Spot) {
+      if (!map || map.getZoom() >= AIM_ZOOM) return false
+      show([spot])
+      return true
+    }
+    return { show, zoomInOn }
+  }, [map])
+
+  return (
+    <div ref={container} className="h-full" aria-busy={busy}>
+      <MapContext value={map}>{map && children}</MapContext>
+    </div>
+  )
+}
+
+/** Something that stays on one spot of the map while the map moves. Taps go through it unless its content takes them. */
+export function Marker({ at, tip = false, children }: { at: Spot; tip?: boolean; children: ReactNode }) {
+  const map = use(MapContext)!
+  const { lat, lon } = at
+  const [element] = useState(() => {
+    const element = document.createElement('div')
+    element.style.pointerEvents = 'none'
+    return element
+  })
+
+  useEffect(() => {
+    // The spot is under the middle of the marker, or under its bottom end if it has a tip.
+    const marker = new maplibregl.Marker({ element, anchor: tip ? 'bottom' : 'center' }).setLngLat([lon, lat]).addTo(map)
+    return () => {
+      marker.remove()
+    }
+  }, [map, element, tip, lat, lon])
+
+  return createPortal(children, element)
+}
+
+function toMapLibre({ center, zoom }: Camera) {
+  return { center: new maplibregl.LngLat(center.lon, center.lat), zoom }
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)

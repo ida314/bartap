@@ -160,9 +160,9 @@ No more than two things ever move on their own, and nothing loops near the pin o
 
 ## Map
 
-MapLibre GL JS draws the map from a Protomaps extract of OpenStreetMap, cut to the play area at zooms 10 to 15. The map is turned 29 degrees so the avenues run straight up. Players can drag and zoom, but not rotate, and can't leave the play area.
+MapLibre GL JS draws the map from a Protomaps extract of OpenStreetMap, cut to the play area at zooms 11 to 15. The map is turned 29 degrees so the avenues run straight up. Players can drag and zoom, but not rotate, and can't leave the play area. Taps outside it do nothing.
 
-The extract is split into 110 small files, about 7 MB in total when compressed, with the largest at 166 KB. This is a one-time step in the data build. Phones download only the few files they need, and any host can serve them.
+The extract is split into 68 small files, about 1.7 MB in total when compressed, with the largest at 82 KB. They hold only land, water, parks and streets, so the name of a bar can't be found in them. This is a one-time step in the data build. Phones download only the few files they need, and any host can serve them.
 
 ### What the map shows
 
@@ -177,7 +177,7 @@ The map shows what Google Maps would, except the bars and restaurants. Landmarks
 
 ### What the map hides
 
-- Every place that serves food or drink. The basemap's own place labels are turned off.
+- Every place that serves food or drink. The data build removes the basemap's own place names from the map files.
 - Any landmark within 150 m of a bar whose name contains the bar's name or is contained in it, such as the Roxy Hotel or The Standard.
 - Any other landmark that shares a name with a restaurant within 150 m, such as a shop or hotel. Public places like parks, museums, libraries, schools and churches stay.
 - The end of "Christopher St-Stonewall". The station is shown as "Christopher St", because Stonewall Inn is one of the bars.
@@ -233,11 +233,12 @@ data/
 public/
   data/               bars, neighborhoods and landmarks
                       places, blocks and zones, loaded only by the zone game
-  map/v1/             110 map files and the label font
+  map/v1/             the map files and the label font
 src/
   game/               score, temperature, day, storage, matching
   map/                map style, labels, taxi and boat
   screens/            start, bar game, zone game
+checks/               one browser check per feature in FEATURES.md
 .github/workflows/
   deploy.yml          tests, builds and deploys
 ```
@@ -257,11 +258,12 @@ Don't share the link before step 6. The blog at dylanyuma.com tells browsers to 
 
 ## Build order
 
-1. Data build, with its checks passing.
-2. Bar game, playable on a phone.
-3. Motion and finish, matched to board D.
-4. Launch the bar game on GitHub Pages and the custom domain.
-5. Zone game, released as an update.
+`FEATURES.md` splits this spec into small features, each with one check that passes or fails. They are built one at a time, starting with one complete journey instead of one complete layer:
+
+1. Play today's bar from start to saved score, with a starter list of 14 bars.
+2. Finish the bar game: the full bar list, the hint, landmarks, motion and the rest.
+3. Launch the bar game on GitHub Pages and the custom domain.
+4. Zone game, released as an update.
 
 ## Done when
 

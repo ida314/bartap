@@ -1,0 +1,75 @@
+{
+ "firstDay": "2026-12-23",
+ "bars": [
+  {
+   "name": "Attaboy",
+   "lat": 40.71888,
+   "lon": -73.99137
+  },
+  {
+   "name": "Brandy Library",
+   "lat": 40.71995,
+   "lon": -74.00721
+  },
+  {
+   "name": "White Horse Tavern",
+   "lat": 40.73569,
+   "lon": -74.00618
+  },
+  {
+   "name": "Arlene's Grocery",
+   "lat": 40.72133,
+   "lon": -73.98838
+  },
+  {
+   "name": "Brass Monkey",
+   "lat": 40.74068,
+   "lon": -74.00849
+  },
+  {
+   "name": "Welcome to the Johnsons",
+   "lat": 40.71967,
+   "lon": -73.9873
+  },
+  {
+   "name": "Old Town Bar",
+   "lat": 40.73754,
+   "lon": -73.98921
+  },
+  {
+   "name": "Blind Tiger",
+   "lat": 40.73186,
+   "lon": -74.00324
+  },
+  {
+   "name": "Paddy Reilly's",
+   "lat": 40.74162,
+   "lon": -73.97842
+  },
+  {
+   "name": "Holiday Cocktail Lounge",
+   "lat": 40.72792,
+   "lon": -73.98574
+  },
+  {
+   "name": "McSorley's Old Ale House",
+   "lat": 40.72876,
+   "lon": -73.9897
+  },
+  {
+   "name": "Apothéke",
+   "lat": 40.71439,
+   "lon": -73.99816
+  },
+  {
+   "name": "Employees Only",
+   "lat": 40.73343,
+   "lon": -74.00608
+  },
+  {
+   "name": "Molly's",
+   "lat": 40.73829,
+   "lon": -73.98332
+  }
+ ]
+}

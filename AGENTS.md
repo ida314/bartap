@@ -4,22 +4,31 @@ A daily web game about the bars of lower Manhattan. Players find one bar on a ma
 
 `SPEC.md` decides how the game works: rules, numbers, colors, folder layout, data and hosting. Read the section you're working on before writing code. If the code needs to differ from the spec, ask first, then change both in the same commit.
 
+`FEATURES.md` splits the spec into small features, each with one check that passes or fails. Work on one at a time, in order.
+
 ## Commands
 
 ```bash
-npm install          # once after cloning (Node 22.12 or newer)
-npm run dev          # run the site locally
-npm test             # run every test once
-npm test -- score    # run only test files with "score" in the name
-npm run lint         # check code style with oxlint
-npm run typecheck    # check types
-npm run build        # check types, then build the site into dist/
-npm run check        # lint, test and build
+npm install                                      # once after cloning (Node 22.12 or newer)
+npx playwright install chromium-headless-shell   # once, the browser for the feature checks
+
+npm run dev                      # run the site locally
+npm test                         # run every unit test once
+npm test -- score                # run only test files with "score" in the name
+npm run features                 # build the site, then check every feature in a browser
+npm run features -- checks/06    # check only feature 6
+npm run lint                     # check code style with oxlint
+npm run typecheck                # check types
+npm run build                    # check types, then build the site into dist/
+npm run check                    # lint, unit tests, build and every feature check
+uv run data/build.py             # download the map again and rebuild public/data and public/map
 ```
 
 `npm run check` must pass before every commit.
 
 ## Rules
+
+**Write the check first.** Before building a feature, add `checks/<number>-<name>.spec.ts` and watch it fail. The feature is done when the check passes. Check what a player would see, and work out expected values from the spec instead of calling the code being checked.
 
 **Keep game rules apart from the screens.** Functions in `src/game/` don't touch React, the browser, the network or the current time. Pass those values in. Each file has its test next to it, like `score.ts` and `score.test.ts`, and the expected numbers come from the spec.
 
