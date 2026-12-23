@@ -1,0 +1,19 @@
+node_modules
+dist
+coverage
+*.local
+*.log
+
+# secrets
+.env*
+
+# Python, for the data build
+.venv
+__pycache__
+
+# editors and system files
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
