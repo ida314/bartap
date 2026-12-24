@@ -11,6 +11,7 @@ const WATER = '#d6e5f0'
 const LAND = '#e9edf2'
 const PARK = '#c9e3c1'
 const STREET = '#ffffff'
+const SHADE = '#dcd2f3'
 
 /** Below this zoom the map only names neighborhoods. From here on it names streets. */
 const CLOSE = 13.5
@@ -94,10 +95,14 @@ export function cityStyle(folder: string): StyleSpecification {
       },
       outside: { type: 'geojson', data: everythingOutside() },
       neighborhoods: { type: 'geojson', data: neighborhoodNames() },
+      // Empty until the hint is used.
+      shade: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': WATER } },
       { id: 'land', type: 'fill', source: 'city', 'source-layer': 'earth', filter: isArea, paint: { 'fill-color': LAND } },
+      // Below everything else on land, so only the blocks change color.
+      { id: 'shade', type: 'fill', source: 'shade', paint: { 'fill-color': SHADE } },
       {
         id: 'parks',
         type: 'fill',
@@ -141,6 +146,14 @@ export function cityStyle(folder: string): StyleSpecification {
       },
     ],
   }
+}
+
+/**
+ * The color of the piers while an area is shaded. They lie on top of the water, where the shade can't reach them, so
+ * the ones that touch the area change their own color.
+ */
+export function pierColor(area: object): ExpressionSpecification {
+  return ['case', ['==', ['distance', area], 0], SHADE, LAND]
 }
 
 /** A large rectangle with the play area cut out of it. */

@@ -23,7 +23,7 @@ describe('dayNumber', () => {
 })
 
 describe('barFor', () => {
-  const bars = ['A', 'B', 'C'].map((name) => ({ name, lat: 40.73, lon: -73.99 }))
+  const bars = ['A', 'B', 'C'].map((name) => ({ name, lat: 40.73, lon: -73.99, neighborhood: 'SoHo' }))
   const nameOn = (today: string) => barFor({ firstDay: '2026-12-23', bars }, today).name
 
   it('goes through the list in order, then starts again', () => {

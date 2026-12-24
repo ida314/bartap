@@ -59,6 +59,11 @@ If two guesses in a row are within 10 m of the same distance, the hint says "Abo
 
 "Show the neighborhood for 30% less" can be used once, any time before the last guess is locked in. It names the neighborhood, shades it on the map, and multiplies that day's final score by 0.7. The link is hidden while a pin is down. Tapping the pin removes it and brings the link back.
 
+- **Every name in the area.** The areas are the city's own, and six of the 11 that have bars combine two or three neighborhoods. The hint names all of them, as in "It's in SoHo, Little Italy or Hudson Square. Score cut by 30%."
+- **Pale lavender blocks.** The blocks and piers in the area turn `#DCD2F3` until the next day. Blue, yellow and orange already stand for temperatures.
+- **The full map.** Using the hint zooms the map out to the whole play area, so the shaded blocks are always in view.
+- **No accidental hints.** The link appears where a button just was, so it ignores taps for its first half second. Otherwise a double tap on "Lock in guess" would use the hint too.
+
 In a simulation on the real bar locations, players who knew the area scored a median of 762 and players who didn't scored 336. With the hint they scored 540 and 504, so it helps people who are lost and isn't worth it for people who know the area.
 
 ### Which bars come up
@@ -121,7 +126,7 @@ There is no server, account, streak, history, leaderboard or share button.
 
 **Start.** The title, today's date and one card per game. A card shows its score once played, and tapping it again reopens the finished map. Nothing starts until the player taps. Until the zone game ships, only the bar card is shown.
 
-**Bar game.** The bar's name in large type at the top with a close button, the map in the middle, and a white panel at the bottom with the current shape, one line of text and one action.
+**Bar game.** The bar's name in large type at the top with a close button, the map in the middle, and a white panel at the bottom with the current shape, one line of text and one action. Like the hint link, "Done" ignores taps for its first half second, so a double tap on the last guess doesn't close the map.
 
 **Zone game.** The clock and the count at the top, the zone in the middle, and the text box fixed just above the phone's keyboard with the latest reply next to it. Autocorrect and auto-capitals are turned off in the text box.
 
@@ -144,6 +149,7 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 |---|---|
 | Nobody is touching the screen | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson. Nothing else. |
 | The player taps the map | The map zooms in, then the pin lands. |
+| The neighborhood hint is used | The map zooms out. |
 | A guess is locked in | The map zooms out, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
 | The round ends | The taxi drives from the best guess to the real bar, then the score appears. |
 | A zone answer is right | A dot lands on the place with a single ring. |
@@ -155,7 +161,7 @@ No more than two things ever move on their own, and nothing loops near the pin o
 
 - Bricolage Grotesque in weights 500 and 800. Map labels use Noto Sans.
 - Text `#15171E` and `#555B6E`, links `#2347D9`, main button `#FFC530`, panels white.
-- Map: water `#D6E5F0`, blocks `#E9EDF2`, streets white, parks `#C9E3C1`.
+- Map: water `#D6E5F0`, blocks `#E9EDF2`, streets white, parks `#C9E3C1`, blocks shaded by the hint `#DCD2F3`.
 - Text has a contrast of at least 4.5 to 1, buttons are at least 44 px tall, and temperature is always given in words as well as color. With a keyboard, the arrow keys move the map under a pin fixed in the center and Enter drops it.
 
 ## Map
@@ -217,6 +223,7 @@ The list has 4,878 places, including 666 bars. Of those bars, 636 have a name no
 ### Checks the build must pass
 
 - At least 4,500 places and 500 usable bars, every one inside the play area and backed by a license or permit.
+- Every usable bar in exactly one neighborhood area.
 - 730 zones, each with 3 to 10 connected blocks and at least 20 places, and none repeated.
 - No map label contains the name of a bar within 150 m.
 

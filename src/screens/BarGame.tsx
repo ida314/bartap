@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { type Bar, barFor, type BarList, dateKey } from '../game/day.ts'
+import { type Bar, barFor, type BarList, dateKey, type Neighborhood } from '../game/day.ts'
 import { bestGuess, compareLastTwo, GUESSES_PER_ROUND, isOver } from '../game/round.ts'
-import { dayScore, distanceInMeters, type Spot, type Temperature, temperatureFor } from '../game/score.ts'
-import { CityMap, type CityMapControls } from '../map/CityMap.tsx'
+import { dayScore, distanceInMeters, HINT_COST, type Spot, type Temperature, temperatureFor } from '../game/score.ts'
+import { CityMap, type CityMapControls, Shade } from '../map/CityMap.tsx'
 import { BarMarker, GuessMarker, Pin } from '../map/markers.tsx'
 import { LOOKS, NO_GUESS_YET } from '../map/shapes.ts'
 import { Loading } from './Loading.tsx'
@@ -11,20 +11,33 @@ import { useRecord } from './useRecord.ts'
 export default function BarGame() {
   // Set once, so a round that is still open at midnight finishes as part of the day it started.
   const [today] = useState(() => dateKey(new Date()))
-  const [bar, setBar] = useState<Bar | null>(null)
+  const [target, setTarget] = useState<Target | null>(null)
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/bars.json`)
-      .then((response) => response.json())
-      .then((list: BarList) => setBar(barFor(list, today)))
+    // The neighborhoods load now too, so the hint can answer right away.
+    Promise.all([load<BarList>('bars'), load<Neighborhood[]>('neighborhoods')]).then(([list, neighborhoods]) => {
+      const bar = barFor(list, today)
+      setTarget({ bar, neighborhood: neighborhoods.find(({ name }) => name === bar.neighborhood)! })
+    })
   }, [today])
 
-  return bar ? <Round bar={bar} today={today} /> : <Loading />
+  return target ? <Round {...target} today={today} /> : <Loading />
 }
 
-function Round({ bar, today }: { bar: Bar; today: string }) {
+/** What the player is looking for. */
+interface Target {
+  bar: Bar
+  neighborhood: Neighborhood
+}
+
+async function load<List>(name: string): Promise<List> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/${name}.json`)
+  return response.json()
+}
+
+function Round({ bar, neighborhood, today }: Target & { today: string }) {
   const [record, save] = useRecord(today)
-  const { guesses, score } = record
+  const { guesses, usedHint, score } = record
   const [restored] = useState(guesses.length)
   const [pin, setPin] = useState<{ spot: Spot; afterZoom: boolean } | null>(null)
   const map = useRef<CityMapControls>(null)
@@ -44,9 +57,14 @@ function Round({ bar, today }: { bar: Bar; today: string }) {
   function lockIn(spot: Spot) {
     const nextGuesses = [...guesses, spot]
     const nextDistances = [...distances, distanceInMeters(spot, bar)]
-    save({ ...record, guesses: nextGuesses, score: isOver(nextDistances) ? dayScore(nextDistances, false) : null })
+    save({ ...record, guesses: nextGuesses, score: isOver(nextDistances) ? dayScore(nextDistances, usedHint) : null })
     setPin(null)
     map.current!.show(spotsToShow(nextGuesses, nextDistances))
+  }
+
+  function takeHint() {
+    save({ ...record, usedHint: true })
+    map.current!.show([])
   }
 
   return (
@@ -62,6 +80,7 @@ function Round({ bar, today }: { bar: Bar; today: string }) {
 
       <div className="bg-water min-h-0 flex-1">
         <CityMap ref={map} start={spotsToShow(guesses, distances)} onTap={aim}>
+          {usedHint && <Shade outline={neighborhood.outline} />}
           {guesses.map((guess, i) => (
             <GuessMarker key={i} at={guess} number={i + 1} temperature={temperatureFor(distances[i])} isNew={i >= restored} />
           ))}
@@ -86,11 +105,8 @@ function Round({ bar, today }: { bar: Bar; today: string }) {
               Lock in guess {guesses.length + 1} of {GUESSES_PER_ROUND}
             </button>
           )}
-          {over && (
-            <a href="#" className={ACTION}>
-              Done
-            </a>
-          )}
+          {over && <Done />}
+          {!pin && !over && <Hint where={neighborhood.where} isUsed={usedHint} onTake={takeHint} />}
         </div>
       </div>
     </main>
@@ -98,6 +114,47 @@ function Round({ bar, today }: { bar: Bar; today: string }) {
 }
 
 const ACTION = 'bg-action grid h-14 w-full cursor-pointer place-items-center rounded-full text-lg font-extrabold'
+
+/**
+ * False for the first half second. What appears where a button just was waits for it, so the second tap of a double
+ * tap does nothing.
+ */
+function useReady(): boolean {
+  const [isReady, setIsReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setIsReady(true), 500)
+    return () => clearTimeout(timer)
+  }, [])
+  return isReady
+}
+
+function Done() {
+  const isReady = useReady()
+  return (
+    <a href={isReady ? '#' : undefined} className={ACTION}>
+      Done
+    </a>
+  )
+}
+
+/** The link to the neighborhood hint, or what it says once it's used. */
+function Hint({ where, isUsed, onTake }: { where: string; isUsed: boolean; onTake: () => void }) {
+  const isReady = useReady()
+  return (
+    // Screen readers read the hint aloud when it replaces the link.
+    <div aria-live="polite" className="grid h-full place-items-center text-center">
+      {isUsed ? (
+        <p className="text-soft leading-[22px]">
+          It's {where}. <span className="whitespace-nowrap">Score cut by {HINT_COST}%.</span>
+        </p>
+      ) : (
+        <button type="button" disabled={!isReady} onClick={onTake} className="text-link h-12 cursor-pointer px-4">
+          Show the neighborhood for {HINT_COST}% less
+        </button>
+      )}
+    </div>
+  )
+}
 
 const CHANGES = {
   hotter: 'Hotter than last time. ',

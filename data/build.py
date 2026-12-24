@@ -10,7 +10,8 @@
 
 The places come from OpenStreetMap and Overture Maps, and each one needs an active liquor license or
 food permit. "Data" in SPEC.md has the rules, and overrides.json corrects what they get wrong: "names"
-gives a record its right name, and "leaveOut" says which names to keep off the list and why.
+gives a record its right name, and "leaveOut" says which names to keep off the list and why. The
+neighborhoods for the hint are the city's own areas.
 
 The map comes from the newest Protomaps build of OpenStreetMap. Only land, water, parks and
 streets are kept. Everything else is dropped here, including the names of places, so the map
@@ -112,6 +113,22 @@ COMMON_WORDS = set(
     "pizzeria plaza prince ramen ristorante rooftop shop soho spring square standard stanton sullivan sushi tacos "
     "taqueria tavern tea thai tompkins tribeca union village washington waverly west wine".split()
 )
+
+# How the hint says where a bar is, for each of the city's neighborhood areas with bars in it. Some areas combine
+# neighborhoods.
+NEIGHBORHOODS = {
+    "Chelsea-Hudson Yards": "in Chelsea or Hudson Yards",
+    "Chinatown-Two Bridges": "in Chinatown or Two Bridges",
+    "East Village": "in the East Village",
+    "Gramercy": "in Gramercy",
+    "Greenwich Village": "in Greenwich Village",
+    "Lower East Side": "on the Lower East Side",
+    "Midtown South-Flatiron-Union Square": "in Midtown South, Flatiron or Union Square",
+    "Murray Hill-Kips Bay": "in Murray Hill or Kips Bay",
+    "SoHo-Little Italy-Hudson Square": "in SoHo, Little Italy or Hudson Square",
+    "Tribeca-Civic Center": "in Tribeca or the Civic Center",
+    "West Village": "in the West Village",
+}
 
 
 def fetch(url: str, start: int | None = None, length: int = 0, timeout: int = 30) -> bytes:
@@ -230,13 +247,19 @@ def meters_between(a: Place, b: Place) -> float:
     return math.hypot((a.lon - b.lon) * 84357, (a.lat - b.lat) * 111132)
 
 
-def in_play_area(place: Place) -> bool:
-    """Counts how many edges lie west of the place, like isInPlayArea in src/map/area.ts."""
+def is_inside(place: Place, *rings: list[tuple[float, float]]) -> bool:
+    """Counts how many edges lie west of the place, like isInPlayArea in src/map/area.ts. An area with islands or holes
+    has a ring for each."""
     west = 0
-    for (lat, lon), (last_lat, last_lon) in zip(OUTLINE, OUTLINE[-1:] + OUTLINE):
-        if (lat > place.lat) != (last_lat > place.lat):
-            west += place.lon > lon + (place.lat - lat) / (last_lat - lat) * (last_lon - lon)
+    for ring in rings:
+        for (lat, lon), (last_lat, last_lon) in zip(ring, ring[-1:] + ring):
+            if (lat > place.lat) != (last_lat > place.lat):
+                west += place.lon > lon + (place.lat - lat) / (last_lat - lat) * (last_lon - lon)
     return west % 2 == 1
+
+
+def in_play_area(place: Place) -> bool:
+    return is_inside(place, OUTLINE)
 
 
 class Nearby:
@@ -331,6 +354,12 @@ def licenses() -> list[dict]:
     columns = "licensepermitid, dba, legalname, description, actualaddressofpremises, georeference"
     where = f"within_box(georeference, {NORTH}, {WEST}, {SOUTH}, {EAST})"
     return open_data("data.ny.gov/resource/9s3h-dpkz", columns, where, order="licensepermitid")
+
+
+def neighborhoods() -> list[dict]:
+    names = ", ".join(f"'{name}'" for name in NEIGHBORHOODS)
+    where = f"ntaname in ({names})"
+    return open_data("data.cityofnewyork.us/resource/9nt8-h7nd", "ntaname, the_geom", where, order="ntaname")
 
 
 def open_data(table: str, select: str, where: str, **more: str) -> list[dict]:
@@ -446,11 +475,21 @@ def write_places() -> None:
     uses = Counter(form for place in places for form in place.names)
     bars = in_order([place for place in places if place.is_bar and uses[next(iter(place.names))] == 1])
 
+    outlines, rings = {}, {}
+    for area in saved(neighborhoods):
+        name, parts = area["ntaname"], area["the_geom"]["coordinates"]
+        # Five decimals are about a meter.
+        outlines[name] = [[[[round(lon, 5), round(lat, 5)] for lon, lat in ring] for ring in part] for part in parts]
+        rings[name] = [[(lat, lon) for lon, lat in ring] for part in outlines[name] for ring in part]
+    around = {bar.name: [name for name in rings if is_inside(bar, *rings[name])] for bar in bars}
+    lost = [name for name, areas in around.items() if len(areas) != 1]
+
     problems = {
         f"only {len(places)} places": len(places) < 4500,
         f"only {len(bars)} bars": len(bars) < 500,
         "a place outside the play area": not all(map(in_play_area, places)),
         "a place without a license or permit": not all(place.license or place.permit for place in places),
+        f"bars that aren't in exactly one neighborhood ({', '.join(lost)})": len(lost) > 0,
     }
     if any(problems.values()):
         found = ", ".join(problem for problem, is_true in problems.items() if is_true)
@@ -463,11 +502,16 @@ def write_places() -> None:
     for place in places:
         _, *others = place.names.values()
         place_rows.append(row(place, otherNames=others) if others else row(place))
-    bar_rows = [row(bar, license=bar.license) if bar.license else row(bar, permit=bar.permit) for bar in bars]
+    bar_rows = []
+    for bar in bars:
+        proof = {"license": bar.license} if bar.license else {"permit": bar.permit}
+        bar_rows.append(row(bar, neighborhood=around[bar.name][0], **proof))
+    area_rows = [{"name": name, "where": NEIGHBORHOODS[name], "outline": outline} for name, outline in outlines.items()]
     folder = PUBLIC / "data"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "places.json").write_text(f"{one_per_line(place_rows)}\n")
     (folder / "bars.json").write_text(f'{{"firstDay": "{FIRST_DAY}", "bars": {one_per_line(bar_rows)}}}\n')
+    (folder / "neighborhoods.json").write_text(f"{one_per_line(area_rows)}\n")
     print(f"{len(places)} places and {len(bars)} bars, starting {FIRST_DAY}")
 
 

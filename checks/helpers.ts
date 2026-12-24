@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import type { Bar, BarList } from '../src/game/day.ts'
 import type { Spot } from '../src/game/score.ts'
 import { isInPlayArea } from '../src/map/area.ts'
@@ -27,6 +27,8 @@ export const test = base.extend({
 const { firstDay, bars }: BarList = JSON.parse(readFileSync(new URL('../public/data/bars.json', import.meta.url), 'utf8'))
 export const barNames = bars.map((bar) => bar.name)
 export const barOn = (date: string): Bar => bars[((Date.parse(date) - Date.parse(firstDay)) / DAY) % bars.length]
+/** The first day a bar comes up. */
+export const dateOf = (name: string) => daysLater(firstDay, barNames.indexOf(name))
 
 export const barCard = (page: Page) => page.getByRole('link', { name: "Today's bar" })
 export const pin = (page: Page) => page.getByRole('button', { name: 'Remove the pin' })
@@ -67,9 +69,21 @@ export async function tapMap(page: Page, target: Spot, camera: Camera, offsetY =
   return toSpot(page, pixel, camera)
 }
 
+/** Two quick taps in the same place, then a moment for the second one to do something. */
+export async function doubleTap(page: Page, button: Locator) {
+  const { x, y, width, height } = (await button.boundingBox())!
+  for (const wait of [100, 300]) {
+    await page.touchscreen.tap(x + width / 2, y + height / 2)
+    await page.waitForTimeout(wait)
+  }
+}
+
 export async function mapBox(page: Page) {
   return (await page.locator('canvas').boundingBox())!
 }
+
+/** The straight-line distance in the spec, worked out apart from the game. */
+export const metersBetween = (a: Spot, b: Spot) => Math.sqrt(((a.lon - b.lon) * 84357) ** 2 + ((a.lat - b.lat) * 111132) ** 2)
 
 /** A place in the play area this many meters from `from`. */
 export function spotAway(from: Spot, meters: number): Spot {

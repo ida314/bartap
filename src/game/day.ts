@@ -2,6 +2,17 @@ import type { Spot } from './score.ts'
 
 export interface Bar extends Spot {
   name: string
+  /** The name of the area it's in. */
+  neighborhood: string
+}
+
+/** One of the city's neighborhood areas. */
+export interface Neighborhood {
+  name: string
+  /** Completes "It's …", like "in the East Village". */
+  where: string
+  /** Its borders, as the coordinates of a GeoJSON MultiPolygon. */
+  outline: number[][][][]
 }
 
 export interface BarList {

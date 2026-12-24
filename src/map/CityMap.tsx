@@ -3,10 +3,11 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createContext, type ReactNode, type Ref, use, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import type { Neighborhood } from '../game/day.ts'
 import type { Spot } from '../game/score.ts'
 import { isInPlayArea } from './area.ts'
 import { AIM_ZOOM, BEARING, type Camera, cameraFor, keepInside } from './camera.ts'
-import { cityStyle } from './style.ts'
+import { cityStyle, pierColor } from './style.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -24,7 +25,7 @@ interface CityMapProps {
   /** What the camera shows at first. */
   start: Spot[]
   onTap: (spot: Spot) => void
-  /** Markers. */
+  /** Markers and shading. */
   children?: ReactNode
 }
 
@@ -106,6 +107,25 @@ export function Marker({ at, tip = false, children }: { at: Spot; tip?: boolean;
   }, [map, element, tip, lat, lon])
 
   return createPortal(children, element)
+}
+
+/** Shades the blocks and piers of a neighborhood. */
+export function Shade({ outline }: { outline: Neighborhood['outline'] }) {
+  const map = use(MapContext)!
+
+  useEffect(() => {
+    function draw() {
+      const area = { type: 'MultiPolygon' as const, coordinates: outline }
+      map.getSource<maplibregl.GeoJSONSource>('shade')?.setData(area)
+      if (map.getLayer('piers')) map.setPaintProperty('piers', 'fill-color', pierColor(area))
+    }
+    draw()
+    // The map only takes it once its style has loaded, which happens again if a phone clears the map from memory.
+    const styleLoad = map.on('style.load', draw)
+    return () => styleLoad.unsubscribe()
+  }, [map, outline])
+
+  return null
 }
 
 function toMapLibre({ center, zoom }: Camera) {

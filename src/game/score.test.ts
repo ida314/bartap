@@ -50,4 +50,9 @@ describe('dayScore', () => {
   it('takes 30% off when the hint was used', () => {
     expect(dayScore([0], true)).toBe(700)
   })
+
+  it('rounds a half up, as in 70% of 45 points', () => {
+    expect(dayScore([1550], false)).toBe(45)
+    expect(dayScore([1550], true)).toBe(32)
+  })
 })
