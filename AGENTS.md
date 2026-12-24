@@ -1,6 +1,6 @@
 # BarTap
 
-A daily web game about the bars of lower Manhattan. Players find one bar on a map, then name as many places as they can in one small zone. It's a static site with no server.
+A daily web game about the bars of lower Manhattan. Players get one guess to find a bar on a map, then name as many places as they can in one small zone. The bar game is live at https://bartap.dylanyuma.com, and the zone game follows later. It's a static site with no server.
 
 `SPEC.md` decides how the game works: rules, numbers, colors, folder layout, data and hosting. Read the section you're working on before writing code. If the code needs to differ from the spec, ask first, then change both in the same commit.
 
@@ -33,15 +33,17 @@ uv run data/build.py             # rebuild the lists, then download the map agai
 
 **Keep game rules apart from the screens.** Functions in `src/game/` don't touch React, the browser, the network or the current time. Pass those values in. Each file has its test next to it, like `score.ts` and `score.test.ts`, and the expected numbers come from the spec.
 
-**Never give the answer away.** The map must not show the name of any bar or restaurant, and the distance stays hidden until the round ends.
+**Never give the answer away.** The map must not show the name of any bar or restaurant, and nothing about the distance shows until the guess is locked in.
 
 **Keep the screen calm.** At most two things move on their own, and there's one action on screen at a time. Nothing animates if the device asks for reduced motion.
 
 **Don't edit generated files.** `data/build.py` writes everything in `public/data/` and `public/map/`. Put corrections in `data/overrides.json` and run the script again.
 
-**Use only the data sources in the spec.** Don't save or show Google Maps data, because its terms don't allow it.
+**Use only the data sources in the spec.** Don't save or show Google Maps data, because its terms don't allow it. The search link at the end of the bar game is fine, because it holds only our own data.
 
 **Tests never use the network.** Use small sample files instead.
+
+**A push goes live.** Every push to `main` runs all the checks on GitHub and then updates the site, which takes about a minute and a half. Push only when asked.
 
 **This repository is public.** Don't commit keys, email addresses or anything personal.
 

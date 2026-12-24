@@ -25,7 +25,7 @@ test('a tap zooms in and drops a pin, another tap moves it, and tapping the pin 
   const spot = await toPixel(page, first, zoomedIn)
   await expect.poll(async () => Math.abs((await pinTip(page)).x - spot.x)).toBeLessThan(2)
   expect(Math.abs((await pinTip(page)).y - spot.y)).toBeLessThan(2)
-  await expect(lockIn(page)).toHaveText('Lock in guess 1 of 3')
+  await expect(lockIn(page)).toHaveText('Lock in guess')
   // It really zoomed in: the park is where it should be on the closer map.
   const [[color]] = await readPixels(page, [await toPixel(page, washingtonSquarePark, zoomedIn)])
   expect(color).toEqual([0xc9, 0xe3, 0xc1])

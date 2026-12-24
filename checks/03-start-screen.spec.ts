@@ -9,6 +9,7 @@ test('shows the date and one card, and loads the game only after a tap', async (
   await expect(page.getByRole('heading', { name: 'BarTap' })).toBeVisible()
   await expect(page.getByText('Thursday, December 24')).toBeVisible()
   await expect(barCard(page)).toHaveCount(1)
+  await expect(barCard(page)).toContainText('Find it on the map in one guess.')
   await page.waitForLoadState('networkidle')
   expect(gameFiles()).toEqual([])
   await expect(page.locator('body')).not.toContainText(barOn(TODAY).name)

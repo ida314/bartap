@@ -2,17 +2,16 @@
 
 BarTap is a free daily web game about the bars and restaurants of lower Manhattan, made for a group of about 10 friends. Each day has two short games, the same for everyone:
 
-- **Today's bar:** you get the name of a real bar and have to find it on a map.
+- **Today's bar:** you get the name of a real bar and one guess to find it on a map.
 - **Today's zone:** you get a few city blocks and 90 seconds to name as many places inside them as you can.
 
-The bar game launches first and the zone game follows as an update. The project works when friends can open bartap.dylanyuma.com on their phones, play, and get a score.
+The bar game is live at bartap.dylanyuma.com, and the zone game follows as an update. The project works when friends can open the site on their phones, play, and get a score.
 
 ## What changed from the PRD
 
 | PRD | Now |
 |---|---|
 | SoHo and LIC up to 30th St | Chambers St up to 34th St, river to river. LIC is in Queens, so it's out. |
-| One guess, scored by distance | Three guesses with a hot or cold hint after each. The best guess counts. |
 | Zone mode in the East Village | One shared zone a day, anywhere in the play area, made of 3 to 10 real city blocks. |
 | Nothing is saved | The player's browser remembers today's result, so a refresh isn't a second try. |
 | Google Maps or an open database | Open data, checked against official license and permit records. |
@@ -31,13 +30,14 @@ The play area is everything between the Hudson and the East River, from Chambers
 
 1. The screen shows the bar's name and a map of the whole play area.
 2. The player taps the map. It zooms in on that spot and drops a pin. Tapping again moves the pin.
-3. The player locks in the guess and sees how hot it is. From the second guess on, they also see whether it was hotter or colder than the one before.
-4. The round ends after three guesses, or right away on a bullseye.
-5. The map shows the real spot, and the best guess becomes the day's score. Tapping the real spot searches for the bar's name and address in Google Maps, in a new tab.
+3. The player locks in the guess. There's only one, so the round is over.
+4. The map shows the real spot, with a straight dotted line from the guess to it. The panel shows the score, how hot the guess was and how far away, as in "Cold, 860 m (2,820 ft) away." Meters and feet are both rounded to the nearest 10. Tapping the real spot searches for the bar's name and address in Google Maps, in a new tab.
 
-The distance in meters stays hidden until the round ends.
+Nothing about the distance shows until the guess is locked in.
 
 ### Temperature
+
+The temperature is only for show and doesn't change the score. Once the guess is locked in, its marker and the panel take the shape and color of its temperature, and the panel names it.
 
 | Temperature | Distance from the bar | Shape | Color |
 |---|---|---|---|
@@ -47,8 +47,6 @@ The distance in meters stays hidden until the round ends.
 | Cold | 800 to 1,499 m | rounded square | `#4DA8FF` |
 | Freezing | 1,500 m or more | circle | `#2F5BFF` |
 
-If two guesses in a row are within 10 m of the same distance, the hint says "About the same as last time."
-
 ### Score
 
 - Distance is a straight line in meters: `dx = (lonA - lonB) * 84357`, `dy = (latA - latB) * 111132`, `d = sqrt(dx*dx + dy*dy)`.
@@ -57,14 +55,14 @@ If two guesses in a row are within 10 m of the same distance, the hint says "Abo
 
 ### Neighborhood hint
 
-"Show the neighborhood for 30% less" can be used once, any time before the last guess is locked in. It names the neighborhood, shades it on the map, and multiplies that day's final score by 0.7. The link is hidden while a pin is down. Tapping the pin removes it and brings the link back.
+"Show the neighborhood for 30% less" can be used once, any time before the guess is locked in. It names the neighborhood, shades it on the map, and multiplies that day's final score by 0.7. The link is hidden while a pin is down. Tapping the pin removes it and brings the link back.
 
 - **Every name in the area.** The areas are the city's own, and six of the 11 that have bars combine two or three neighborhoods. The hint names all of them, as in "It's in SoHo, Little Italy or Hudson Square. Score cut by 30%."
 - **Pale lavender blocks.** The blocks and piers in the area turn `#DCD2F3` until the next day. Blue, yellow and orange already stand for temperatures.
 - **The full map.** Using the hint zooms the map out to the whole play area, so the shaded blocks are always in view.
-- **No accidental hints.** The link appears where a button just was, so it ignores taps for its first half second. Otherwise a double tap on "Lock in guess" would use the hint too.
+- **No accidental hints.** The link appears where a button just was, so it ignores taps for its first half second. Otherwise a double tap on "Play" would use the hint too.
 
-In a simulation on the real bar locations, players who knew the area scored a median of 762 and players who didn't scored 336. With the hint they scored 540 and 504, so it helps people who are lost and isn't worth it for people who know the area.
+In a simulation on the real bar locations, players who knew the area scored a median of 464 and players who didn't scored 50. With the hint they scored 421 and 280, so it helps people who are lost and isn't worth it for people who know the area.
 
 ### Which bars come up
 
@@ -116,7 +114,7 @@ This is done ahead of time for 730 days. In the prototype, the typical zone had 
 ## Days and saved results
 
 - Each game can be played once a day. A new day starts at midnight on the player's own device. The game counts the days since launch and looks up that day's bar and zone in a fixed list. When a list runs out, it starts again.
-- The browser keeps one record in `localStorage`: today's date, the locked guesses, whether the hint was used, the score, when the zone clock started, and the names found. A record from another date is thrown away.
+- The browser keeps one record in `localStorage`: today's date, the locked guess, whether the hint was used, the score, when the zone clock started, and the names found. A record from another date is thrown away, and so is one the current version can't read.
 - A round still open at midnight finishes as part of the day it started.
 - If the browser blocks storage, the game still works, but a refresh starts the round over.
 
@@ -126,7 +124,7 @@ There is no server, account, streak, history, leaderboard or share button.
 
 **Start.** The title, today's date and one card per game. A card shows its score once played, and tapping it again reopens the finished map. Nothing starts until the player taps. Until the zone game ships, only the bar card is shown.
 
-**Bar game.** The bar's name in large type at the top with a close button, the map in the middle, and a white panel at the bottom with the current shape, one line of text and one action. Like the hint link, "Done" ignores taps for its first half second, so a double tap on the last guess doesn't close the map.
+**Bar game.** The bar's name in large type at the top with a close button, the map in the middle, and a white panel at the bottom with the current shape, one line of text and one action. Until the guess is locked in, a small line under the name says "Place a pin on the map where you think it is." Its space stays empty afterwards, so the map keeps its size. Like the hint link, "Done" ignores taps for its first half second, so a double tap on "Lock in guess" doesn't close the map.
 
 **Zone game.** The clock and the count at the top, the zone in the middle, and the text box fixed just above the phone's keyboard with the latest reply next to it. Autocorrect and auto-capitals are turned off in the text box.
 
@@ -150,8 +148,8 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 | Nobody is touching the screen | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson. Nothing else. |
 | The player taps the map | The map zooms in, then the pin lands. |
 | The neighborhood hint is used | The map zooms out. |
-| A guess is locked in | The map zooms out, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
-| The round ends | The taxi drives from the best guess to the real bar, then the score appears. |
+| The guess is locked in | The map moves to fit the guess and the real bar, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
+| The round ends | The dotted line fades in, and the taxi drives along it from the guess to the real bar. Then the score appears. |
 | A zone answer is right | A dot lands on the place with a single ring. |
 | The start screen is open | One shape slowly changes through the five temperature shapes. |
 
@@ -244,7 +242,7 @@ public/
   map/v1/             the map files and the label font
 src/
   game/               score, temperature, day, storage, matching
-  map/                map style, labels, taxi and boat
+  map/                map style, labels, markers, the line to the bar, taxi and boat
   screens/            start, bar game, zone game
 checks/               one browser check per feature in FEATURES.md
 .github/workflows/
@@ -253,16 +251,12 @@ checks/               one browser check per feature in FEATURES.md
 
 ## Hosting
 
-GitHub Pages is free and handles the map files without trouble. It is also the only platform this computer is already signed in to, so Claude can create, deploy and update the site without extra setup. Ten players at once is far below its limits.
+The site is live at [bartap.dylanyuma.com](https://bartap.dylanyuma.com) on GitHub Pages, which is free and handles the map files without trouble. It is also the only platform this computer is already signed in to, so Claude can deploy and update the site without extra setup. Ten players at once is far below its limits.
 
-1. Claude creates a public repository, `ida314/bartap`. GitHub's free plan only hosts sites from public repositories.
-2. Every push to `main` runs the tests, builds the site and deploys it with GitHub Actions.
-3. Claude checks the game at `ida314.github.io/bartap`. The site uses relative paths, so it works at both addresses.
-4. Claude sets `bartap.dylanyuma.com` as the custom domain in the repository. GitHub advises doing this before the DNS record exists, so nobody else can claim the address.
-5. **You add one DNS record in Cloudflare:** type CNAME, name `bartap`, target `ida314.github.io`, with the proxy off ("DNS only") so GitHub can verify it.
-6. Once GitHub has issued the certificate, which can take up to a day, Claude turns on "Enforce HTTPS" and you share the link.
-
-Don't share the link before step 6. The blog at dylanyuma.com tells browsers to require HTTPS on every subdomain, so the game won't open for anyone who has visited the blog until the certificate is ready.
+- **Repository.** `ida314/bartap` is public, because GitHub's free plan only hosts sites from public repositories.
+- **Deploys.** Every push to `main` runs all the checks, builds the site and publishes it with GitHub Actions, which takes about a minute and a half. If a check fails, the site stays as it was.
+- **Address.** A CNAME record in Cloudflare points `bartap` to `ida314.github.io`, with the proxy off ("DNS only") so GitHub can verify it. HTTPS is enforced, and `ida314.github.io/bartap` redirects to the custom address. The site uses relative paths, so it works at both.
+- **Certificate.** The blog at dylanyuma.com tells browsers to require HTTPS on every subdomain. If GitHub's certificate ever lapsed, the game wouldn't open for anyone who has visited the blog.
 
 ## Build order
 
@@ -273,13 +267,15 @@ Don't share the link before step 6. The blog at dylanyuma.com tells browsers to 
 3. Launch the bar game on GitHub Pages and the custom domain.
 4. Zone game, released as an update.
 
+The bar game went live on December 23, 2026, before step 2 was finished. `npm run features` shows what is built.
+
 ## Done when
 
 **Bar game**
 
 - A friend on an iPhone and a friend on an Android phone can each open the link, play a round and get a score.
 - Two phones on the same date show the same bar, and changing a phone's date to tomorrow shows a new one.
-- Refreshing during a round keeps the guesses already used. Refreshing afterwards shows the result.
+- Refreshing before the guess is locked in keeps a hint that was used. Refreshing afterwards shows the result.
 - The scoring tests pass: 0 m gives 1000, 80 m gives 852, 400 m gives 449 and 1 km gives 135. With the hint, 1000 becomes 700.
 - No bar or restaurant name can be read on the map at any zoom.
 - With nobody touching the screen, only the taxi and the boat move.
@@ -304,7 +300,7 @@ You didn't decide these yourself, so change any you disagree with.
 
 - The hint costs 30%.
 - Bars that share a name with another place never come up.
-- A bullseye is 40 m or closer, and it ends the round early.
+- A bullseye is 40 m or closer, and it scores the full 1000.
 - Wrong names in the zone game cost nothing, and missed places are shown at the end.
 - Every zone has at least 20 places and stays hidden until the clock starts.
 - The first tap zooms the map in, and the map is turned so the avenues run straight up.

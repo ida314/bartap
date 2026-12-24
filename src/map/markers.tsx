@@ -5,23 +5,19 @@ import { LOOKS } from './shapes.ts'
 
 interface GuessMarkerProps {
   at: Spot
-  number: number
   temperature: Temperature
-  /** New ones pop onto the map. Ones from before a refresh are simply there. */
+  /** A new one pops onto the map. One from before a refresh is simply there. */
   isNew: boolean
 }
 
-/** A locked guess: its number in the shape and color of its temperature. */
-export function GuessMarker({ at, number, temperature, isNew }: GuessMarkerProps) {
-  const { word, color, ink, outline } = LOOKS[temperature]
+/** The locked guess, in the shape and color of its temperature. */
+export function GuessMarker({ at, temperature, isNew }: GuessMarkerProps) {
+  const { word, color, outline } = LOOKS[temperature]
   return (
     <Marker at={at}>
-      <div role="img" aria-label={`Guess ${number}: ${word}`} className={`relative size-9 ${isNew ? 'animate-pop animate-delay-780' : ''}`}>
+      <div role="img" aria-label={`Your guess: ${word}`} className={`relative size-9 ${isNew ? 'animate-pop animate-delay-780' : ''}`}>
         <div className="absolute inset-0 bg-white" style={{ clipPath: outline }} />
         <div data-testid="fill" className="absolute inset-[3.5px]" style={{ backgroundColor: color, clipPath: outline }} />
-        <p className="absolute inset-0 text-center text-[13px]/9 font-extrabold" style={{ color: ink }}>
-          {number}
-        </p>
       </div>
     </Marker>
   )

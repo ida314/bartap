@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Bar, barFor, type BarList, dateKey, type Neighborhood } from '../game/day.ts'
-import { bestGuess, compareLastTwo, GUESSES_PER_ROUND, isOver } from '../game/round.ts'
-import { dayScore, distanceInMeters, HINT_COST, type Spot, type Temperature, temperatureFor } from '../game/score.ts'
-import { CityMap, type CityMapControls, Shade } from '../map/CityMap.tsx'
+import { dayScore, distanceInMeters, HINT_COST, inMetersAndFeet, type Spot, type Temperature, temperatureFor } from '../game/score.ts'
+import { CityMap, type CityMapControls, DottedLine, Shade } from '../map/CityMap.tsx'
 import { BarMarker, GuessMarker, Pin } from '../map/markers.tsx'
 import { LOOKS, NO_GUESS_YET } from '../map/shapes.ts'
 import { Loading } from './Loading.tsx'
@@ -37,29 +36,22 @@ async function load<List>(name: string): Promise<List> {
 
 function Round({ bar, neighborhood, today }: Target & { today: string }) {
   const [record, save] = useRecord(today)
-  const { guesses, usedHint, score } = record
-  const [restored] = useState(guesses.length)
+  const { guess, usedHint, score } = record
+  const [isNew] = useState(guess === null)
   const [pin, setPin] = useState<{ spot: Spot; afterZoom: boolean } | null>(null)
   const map = useRef<CityMapControls>(null)
 
-  const distances = guesses.map((guess) => distanceInMeters(guess, bar))
-  const over = isOver(distances)
-
-  /** The whole play area during the round, and the best guess with the bar at the end. */
-  function spotsToShow(guesses: Spot[], distances: number[]) {
-    return isOver(distances) ? [guesses[bestGuess(distances)], bar] : []
-  }
+  const meters = guess && distanceInMeters(guess, bar)
+  const temperature = meters === null ? null : temperatureFor(meters)
 
   function aim(spot: Spot) {
-    if (!over) setPin({ spot, afterZoom: map.current!.zoomInOn(spot) })
+    if (!guess) setPin({ spot, afterZoom: map.current!.zoomInOn(spot) })
   }
 
   function lockIn(spot: Spot) {
-    const nextGuesses = [...guesses, spot]
-    const nextDistances = [...distances, distanceInMeters(spot, bar)]
-    save({ ...record, guesses: nextGuesses, score: isOver(nextDistances) ? dayScore(nextDistances, usedHint) : null })
+    save({ ...record, guess: spot, score: dayScore(distanceInMeters(spot, bar), usedHint) })
     setPin(null)
-    map.current!.show(spotsToShow(nextGuesses, nextDistances))
+    map.current!.show([spot, bar])
   }
 
   function takeHint() {
@@ -69,22 +61,29 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
 
   return (
     <main className="mx-auto flex h-dvh max-w-[560px] flex-col bg-white">
-      <header className="flex items-start gap-2 py-[18px] pr-2 pl-5">
-        <h1 className="flex-1 text-[34px]/[38px] font-extrabold tracking-[-0.02em] text-balance">{bar.name}</h1>
-        <a href="#" aria-label="Close" className="-mt-[3px] grid size-11 place-items-center">
-          <svg viewBox="0 0 24 24" className="size-6" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round">
-            <path d="M5 5l14 14M19 5L5 19" />
-          </svg>
-        </a>
+      <header className="py-[18px] pr-2 pl-5">
+        <div className="flex items-start gap-2">
+          <h1 className="flex-1 text-[34px]/[38px] font-extrabold tracking-[-0.02em] text-balance">{bar.name}</h1>
+          <a href="#" aria-label="Close" className="-my-[3px] grid size-11 place-items-center">
+            <svg viewBox="0 0 24 24" className="size-6" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round">
+              <path d="M5 5l14 14M19 5L5 19" />
+            </svg>
+          </a>
+        </div>
+        {/* Its space stays when it goes away, so the map keeps its size. */}
+        <p className={`text-soft mt-1 text-sm/5 ${guess ? 'invisible' : ''}`}>Place a pin on the map where you think it is.</p>
       </header>
 
       <div className="bg-water min-h-0 flex-1">
-        <CityMap ref={map} start={spotsToShow(guesses, distances)} onTap={aim}>
+        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim}>
           {usedHint && <Shade outline={neighborhood.outline} />}
-          {guesses.map((guess, i) => (
-            <GuessMarker key={i} at={guess} number={i + 1} temperature={temperatureFor(distances[i])} isNew={i >= restored} />
-          ))}
-          {over && <BarMarker bar={bar} isNew={guesses.length > restored} />}
+          {guess && temperature && (
+            <>
+              <DottedLine from={guess} to={bar} isNew={isNew} />
+              <GuessMarker at={guess} temperature={temperature} isNew={isNew} />
+              <BarMarker bar={bar} isNew={isNew} />
+            </>
+          )}
           {pin && (
             // The key makes it land again when it moves.
             <Pin key={`${pin.spot.lat},${pin.spot.lon}`} at={pin.spot} afterZoom={pin.afterZoom} onRemove={() => setPin(null)} />
@@ -94,19 +93,19 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
 
       <div className="px-5 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
         <div className="flex h-16 items-center gap-4">
-          <PanelShape temperature={shownTemperature(distances)} />
+          <PanelShape temperature={temperature} />
           <div role="status">
-            {pin ? <Message title="Right here?" line="Tap again to move the pin." /> : <Result distances={distances} score={score} />}
+            {pin ? <Message title="Right here?" line="Tap again to move the pin." /> : <Result meters={meters} score={score} />}
           </div>
         </div>
         <div className="mt-6 h-14">
           {pin && (
             <button type="button" onClick={() => lockIn(pin.spot)} className={ACTION}>
-              Lock in guess {guesses.length + 1} of {GUESSES_PER_ROUND}
+              Lock in guess
             </button>
           )}
-          {over && <Done />}
-          {!pin && !over && <Hint where={neighborhood.where} isUsed={usedHint} onTake={takeHint} />}
+          {guess && <Done />}
+          {!pin && !guess && <Hint where={neighborhood.where} isUsed={usedHint} onTake={takeHint} />}
         </div>
       </div>
     </main>
@@ -156,39 +155,25 @@ function Hint({ where, isUsed, onTake }: { where: string; isUsed: boolean; onTak
   )
 }
 
-const CHANGES = {
-  hotter: 'Hotter than last time. ',
-  colder: 'Colder than last time. ',
-  same: 'About the same as last time. ',
-}
-
 /** What the panel says while no pin is down. */
-function Result({ distances, score }: { distances: number[]; score: number | null }) {
-  if (score !== null) {
-    const meters = Math.round(Math.min(...distances) / 10) * 10
-    return <Message title={`${score} points`} line={`Your best guess was ${meters.toLocaleString('en-US')} m away.`} />
-  }
-  if (distances.length === 0) return <Message title="Where is it?" line="Tap the map to zoom in and aim." />
+function Result({ meters, score }: { meters: number | null; score: number | null }) {
+  if (meters === null) return <Message title="Where is it?" line="Tap the map to zoom in and aim." />
 
-  const { word } = LOOKS[temperatureFor(distances.at(-1)!)]
-  const change = compareLastTwo(distances)
-  const left = GUESSES_PER_ROUND - distances.length
-  return <Message title={word} line={`${change ? CHANGES[change] : ''}${left} ${left === 1 ? 'guess' : 'guesses'} left.`} />
+  const line = (
+    <>
+      {LOOKS[temperatureFor(meters)].word}, <span className="whitespace-nowrap">{inMetersAndFeet(meters)} away.</span>
+    </>
+  )
+  return <Message title={`${score} points`} line={line} />
 }
 
-function Message({ title, line }: { title: string; line: string }) {
+function Message({ title, line }: { title: string; line: ReactNode }) {
   return (
     <>
       <p className="text-[34px]/[38px] font-extrabold tracking-[-0.025em]">{title}</p>
       <p className="text-soft mt-0.5 leading-[22px]">{line}</p>
     </>
   )
-}
-
-/** The latest guess during the round, and the best one at the end. */
-function shownTemperature(distances: number[]): Temperature | null {
-  if (distances.length === 0) return null
-  return temperatureFor(isOver(distances) ? Math.min(...distances) : distances.at(-1)!)
 }
 
 function PanelShape({ temperature }: { temperature: Temperature | null }) {

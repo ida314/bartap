@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { dayScore, distanceInMeters, pointsFor, temperatureFor } from './score.ts'
+import { dayScore, distanceInMeters, inMetersAndFeet, pointsFor, temperatureFor } from './score.ts'
 
 // Expected values come from "Temperature" and "Score" in SPEC.md.
 
@@ -15,6 +15,16 @@ describe('distanceInMeters', () => {
     expect(distanceInMeters(bar, { lat: 40.7287, lon: -73.9887 })).toBeCloseTo(84.4, 1)
     expect(distanceInMeters(bar, { lat: 40.7297, lon: -73.9887 })).toBeCloseTo(139.5, 1)
   })
+})
+
+test.each([
+  [0, '0 m (0 ft)'],
+  [20, '20 m (70 ft)'],
+  [860, '860 m (2,820 ft)'],
+  // The feet come from the real distance, not from the rounded meters.
+  [1704, '1,700 m (5,590 ft)'],
+])('%i m is written as %s', (meters, text) => {
+  expect(inMetersAndFeet(meters)).toBe(text)
 })
 
 test.each([
@@ -43,16 +53,16 @@ test.each([
 })
 
 describe('dayScore', () => {
-  it('counts only the best guess', () => {
-    expect(dayScore([1000, 80, 400], false)).toBe(852)
+  it('is what the guess earns when the hint was not used', () => {
+    expect(dayScore(80, false)).toBe(852)
   })
 
   it('takes 30% off when the hint was used', () => {
-    expect(dayScore([0], true)).toBe(700)
+    expect(dayScore(0, true)).toBe(700)
   })
 
   it('rounds a half up, as in 70% of 45 points', () => {
-    expect(dayScore([1550], false)).toBe(45)
-    expect(dayScore([1550], true)).toBe(32)
+    expect(dayScore(1550, false)).toBe(45)
+    expect(dayScore(1550, true)).toBe(32)
   })
 })

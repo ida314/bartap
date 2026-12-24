@@ -3,29 +3,24 @@ import type { Spot } from './score.ts'
 /** What the browser remembers about one day. */
 export interface DayRecord {
   date: string
-  guesses: Spot[]
+  /** The locked guess, or null until then. */
+  guess: Spot | null
   usedHint: boolean
-  /** The final score, or null until the round is over. */
+  /** The final score, or null until the guess is locked in. */
   score: number | null
 }
 
 export function newRecord(date: string): DayRecord {
-  return { date, guesses: [], usedHint: false, score: null }
+  return { date, guess: null, usedHint: false, score: null }
 }
 
 /** Reads a saved record. One from another date, or one that makes no sense, counts as nothing saved. */
 export function parseRecord(saved: string | null, today: string): DayRecord {
   try {
-    const { date, guesses, usedHint, score } = JSON.parse(saved ?? '')
-    if (
-      date === today &&
-      Array.isArray(guesses) &&
-      guesses.every(isSpot) &&
-      typeof usedHint === 'boolean' &&
-      (score === null || Number.isFinite(score))
-    ) {
-      return { date, guesses, usedHint, score }
-    }
+    const { date, guess, usedHint, score } = JSON.parse(saved ?? '')
+    const isOpen = guess === null && score === null
+    const isOver = isSpot(guess) && Number.isFinite(score)
+    if (date === today && typeof usedHint === 'boolean' && (isOpen || isOver)) return { date, guess, usedHint, score }
   } catch {
     // Not JSON, so treat it like an empty record.
   }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { dateKey } from '../game/day.ts'
-import { GUESSES_PER_ROUND } from '../game/round.ts'
 import { LOOKS } from '../map/shapes.ts'
 import { useRecord } from './useRecord.ts'
 
@@ -22,14 +21,11 @@ export function Start() {
 }
 
 function BarCard({ today }: { today: string }) {
-  const [{ guesses, score }] = useRecord(today)
-  const left = GUESSES_PER_ROUND - guesses.length
+  const [{ score }] = useRecord(today)
   const [title, line, action] =
-    score !== null
-      ? [`${score} points`, 'A new bar comes at midnight.', 'See the map']
-      : guesses.length > 0
-        ? ["Today's bar", `${left} ${left === 1 ? 'guess' : 'guesses'} left.`, 'Keep going']
-        : ["Today's bar", `Find it on the map in ${GUESSES_PER_ROUND} guesses.`, 'Play']
+    score === null
+      ? ["Today's bar", 'Find it on the map in one guess.', 'Play']
+      : [`${score} points`, 'A new bar comes at midnight.', 'See the map']
 
   return (
     <a href="#bar" aria-label={`Today's bar: ${title}. ${line}`} className="group block px-5 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">

@@ -109,6 +109,35 @@ export function Marker({ at, tip = false, children }: { at: Spot; tip?: boolean;
   return createPortal(children, element)
 }
 
+/** A straight dotted line between two spots. It follows the map, and taps go through it. */
+export function DottedLine({ from, to, isNew }: { from: Spot; to: Spot; isNew: boolean }) {
+  const map = use(MapContext)!
+  const path = useRef<SVGPathElement>(null)
+
+  useEffect(() => {
+    function draw() {
+      const [start, end] = [from, to].map(({ lat, lon }) => map.project([lon, lat]))
+      path.current!.setAttribute('d', `M${start.x} ${start.y}L${end.x} ${end.y}`)
+    }
+    draw()
+    const move = map.on('move', draw)
+    return () => move.unsubscribe()
+  }, [map, from, to])
+
+  // The markers go into the same container right after it, so they lie on top.
+  return createPortal(
+    <svg
+      aria-hidden
+      data-testid="line"
+      className={`pointer-events-none absolute inset-0 size-full ${isNew ? 'animate-show animate-delay-850' : ''}`}
+    >
+      {/* The dots are very short dashes with round ends. Safari doesn't draw dashes of length 0 properly. */}
+      <path ref={path} className="stroke-ink" strokeWidth="5" strokeLinecap="round" strokeDasharray="0.1 9.9" />
+    </svg>,
+    map.getCanvasContainer(),
+  )
+}
+
 /** Shades the blocks and piers of a neighborhood. */
 export function Shade({ outline }: { outline: Neighborhood['outline'] }) {
   const map = use(MapContext)!

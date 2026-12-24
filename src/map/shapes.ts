@@ -3,8 +3,6 @@ import type { Temperature } from '../game/score.ts'
 interface Look {
   word: string
   color: string
-  /** The text color that can be read on top of `color`. */
-  ink: string
   /** A CSS clip-path. */
   outline: string
 }
@@ -28,15 +26,13 @@ const fourRoundPoints = outline((angle) => 0.84 + 0.13 * Math.cos(4 * angle))
 const eightRoundPoints = outline((angle) => 0.84 + 0.14 * Math.cos(8 * angle))
 const twelvePointBurst = outline((_, point) => 1 - 0.32 * (1 - Math.abs((point % 8) / 4 - 1)))
 
-const INK = '#15171e'
-
 export const LOOKS: Record<Temperature, Look> = {
-  freezing: { word: 'Freezing', color: '#2f5bff', ink: 'white', outline: circle },
-  cold: { word: 'Cold', color: '#4da8ff', ink: INK, outline: roundedSquare },
-  warm: { word: 'Warm', color: '#ffc530', ink: INK, outline: fourRoundPoints },
-  hot: { word: 'Hot', color: '#ff7a2e', ink: INK, outline: eightRoundPoints },
-  'on fire': { word: 'On fire', color: '#de2b1f', ink: 'white', outline: twelvePointBurst },
+  freezing: { word: 'Freezing', color: '#2f5bff', outline: circle },
+  cold: { word: 'Cold', color: '#4da8ff', outline: roundedSquare },
+  warm: { word: 'Warm', color: '#ffc530', outline: fourRoundPoints },
+  hot: { word: 'Hot', color: '#ff7a2e', outline: eightRoundPoints },
+  'on fire': { word: 'On fire', color: '#de2b1f', outline: twelvePointBurst },
 }
 
-/** Before the first guess. */
-export const NO_GUESS_YET: Omit<Look, 'word'> = { color: '#dce2eb', ink: INK, outline: circle }
+/** Before the guess is locked in. */
+export const NO_GUESS_YET: Omit<Look, 'word'> = { color: '#dce2eb', outline: circle }

@@ -14,6 +14,7 @@
   --ease-settle: cubic-bezier(0.3, 0.7, 0.3, 1);
   --animate-land: land 420ms var(--ease-settle) both;
   --animate-pop: pop 420ms var(--ease-settle) both;
+  --animate-show: show 300ms both;
 
   @keyframes land {
     0% {
@@ -26,6 +27,12 @@
     }
     100% {
       transform: none;
+    }
+  }
+
+  @keyframes show {
+    from {
+      opacity: 0;
     }
   }
 

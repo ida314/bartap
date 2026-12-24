@@ -113,12 +113,9 @@ test('every bar is in one area, and it is the one on its record', () => {
 const bar = barOn(TODAY)
 const { where } = AREAS.find((area) => area.bar === bar.name)!
 
-test('it can be used once, any time before the last guess, and never while a pin is down', async ({ page }) => {
+test('it can be used once, any time before the guess is locked in, and never while a pin is down', async ({ page }) => {
   await openBar(page)
   await expect(link(page)).toBeVisible()
-  await guess(page, spotAway(bar, 1200))
-  const best = await guess(page, spotAway(bar, 500))
-
   await aim(page, spotAway(bar, 1700))
   await expect(link(page)).toHaveCount(0)
   await pin(page).tap()
@@ -139,10 +136,10 @@ test('it can be used once, any time before the last guess, and never while a pin
   await expectShadedOnly(page, where)
 
   // It gives way to the button too.
-  await aim(page, spotAway(bar, 900))
+  const spot = await aim(page, spotAway(bar, 500))
   await expect(answer(page, where)).toHaveCount(0)
   await lockIn(page).tap()
-  const points = Math.round(1000 * Math.exp(-metersBetween(best, bar) / 500))
+  const points = Math.round(1000 * Math.exp(-metersBetween(spot, bar) / 500))
   await expect(page.getByRole('status')).toContainText(`${Math.round((points * 7) / 10)} points`)
 
   await page.clock.setFixedTime(noonInNewYork(daysLater(TODAY, 1)))
@@ -169,15 +166,7 @@ test('it is gone once the round is over', async ({ page }) => {
   await expect(link(page)).toHaveCount(0)
 })
 
-// The link appears where these buttons just were, so the second tap lands on it.
-test("a double tap on Lock in guess doesn't use it", async ({ page }) => {
-  await openBar(page)
-  await aim(page, spotAway(bar, 1200))
-  await doubleTap(page, lockIn(page))
-  await mapIsStill(page)
-  await expect(link(page)).toBeVisible()
-})
-
+// The link appears where this button just was, so the second tap lands on it.
 test("a double tap on Play doesn't use it", async ({ page }) => {
   // Once the game has been open, it opens fast enough for the second tap to land on the link.
   await openBar(page)

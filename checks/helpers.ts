@@ -51,12 +51,17 @@ export async function aim(page: Page, target: Spot): Promise<Spot> {
   return tapMap(page, target, cameraFor([first], { width, height }))
 }
 
-/** Locks in a guess and returns the exact spot that was guessed. */
-export async function guess(page: Page, target: Spot): Promise<Spot> {
-  const spot = await aim(page, target)
+/** Locks in the pin and waits until the map shows the answer. */
+export async function submit(page: Page) {
   await lockIn(page).tap()
   await expect(pin(page)).toBeHidden()
   await mapIsStill(page)
+}
+
+/** Plays the whole round and returns the exact spot that was guessed. */
+export async function guess(page: Page, target: Spot): Promise<Spot> {
+  const spot = await aim(page, target)
+  await submit(page)
   return spot
 }
 
@@ -84,6 +89,12 @@ export async function mapBox(page: Page) {
 
 /** The straight-line distance in the spec, worked out apart from the game. */
 export const metersBetween = (a: Spot, b: Spot) => Math.sqrt(((a.lon - b.lon) * 84357) ** 2 + ((a.lat - b.lat) * 111132) ** 2)
+
+/** A distance the way the spec writes it, worked out apart from the game. */
+export function written(meters: number): string {
+  const rounded = (distance: number) => (Math.round(distance / 10) * 10).toLocaleString('en-US')
+  return `${rounded(meters)} m (${rounded(meters / 0.3048)} ft)`
+}
 
 /** A place in the play area this many meters from `from`. */
 export function spotAway(from: Spot, meters: number): Spot {

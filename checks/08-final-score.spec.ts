@@ -12,45 +12,49 @@ import {
   metersBetween,
   noonInNewYork,
   openBar,
+  pin,
   spotAway,
+  submit,
   test,
   toPixel,
   TODAY,
+  written,
 } from './helpers.ts'
 
 const bar = barOn(TODAY)
 const realSpot = { name: `${bar.name} is here` }
 
-test('after three guesses, the best one is scored and the real spot appears', async ({ page }) => {
+test('locking in the guess ends the round, scores it and shows the real spot', async ({ page }) => {
   await openBar(page)
-  await guess(page, spotAway(bar, 900))
-  const best = await guess(page, spotAway(bar, 400))
+  const spot = await aim(page, spotAway(bar, 500))
   await expect(page.getByRole('link', realSpot)).toHaveCount(0)
-  await guess(page, spotAway(bar, 700))
+  await submit(page)
 
-  const meters = metersBetween(best, bar)
-  await expect(page.getByRole('status')).toHaveText(
-    `${Math.round(1000 * Math.exp(-meters / 500))} pointsYour best guess was ${Math.round(meters / 10) * 10} m away.`,
-  )
-  await expect(lockIn(page)).toHaveCount(0)
+  const meters = metersBetween(spot, bar)
+  await expect(page.getByRole('status')).toHaveText(`${Math.round(1000 * Math.exp(-meters / 500))} pointsWarm, ${written(meters)} away.`)
+  await expect(page.getByRole('link', { name: 'Done' })).toBeVisible()
 
-  const { width, height } = await mapBox(page)
-  const expected = await toPixel(page, bar, cameraFor([best, bar], { width, height }))
+  const { x, y, width, height } = await mapBox(page)
+  const expected = await toPixel(page, bar, cameraFor([spot, bar], { width, height }))
   const box = (await page.getByRole('link', realSpot).boundingBox())!
   expect(Math.abs(box.x + box.width / 2 - expected.x)).toBeLessThan(2)
   expect(Math.abs(box.y + box.height / 2 - expected.y)).toBeLessThan(2)
+
+  // There's no second guess.
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+  await page.waitForTimeout(300)
+  await expect(pin(page)).toHaveCount(0)
+  await expect(lockIn(page)).toHaveCount(0)
 })
 
-test('a bullseye ends the round right away with 1000 points', async ({ page }) => {
+test('a bullseye scores 1000 points', async ({ page }) => {
   await openBar(page)
-  await guess(page, spotAway(bar, 20))
-  await expect(page.getByRole('status')).toContainText('1000 points')
-  await expect(page.getByRole('link', realSpot)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Done' })).toBeVisible()
+  const spot = await guess(page, spotAway(bar, 20))
+  await expect(page.getByRole('status')).toHaveText(`1000 pointsOn fire, ${written(metersBetween(spot, bar))} away.`)
 })
 
 // Done appears where these buttons just were, so the second tap lands on it.
-test("a double tap on the last guess doesn't close the map", async ({ page }) => {
+test("a double tap on Lock in guess doesn't close the map", async ({ page }) => {
   await openBar(page)
   await aim(page, spotAway(bar, 20))
   await doubleTap(page, lockIn(page))
