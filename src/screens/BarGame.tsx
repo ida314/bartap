@@ -84,7 +84,7 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
           {guesses.map((guess, i) => (
             <GuessMarker key={i} at={guess} number={i + 1} temperature={temperatureFor(distances[i])} isNew={i >= restored} />
           ))}
-          {over && <BarMarker at={bar} name={bar.name} isNew={guesses.length > restored} />}
+          {over && <BarMarker bar={bar} isNew={guesses.length > restored} />}
           {pin && (
             // The key makes it land again when it moves.
             <Pin key={`${pin.spot.lat},${pin.spot.lon}`} at={pin.spot} afterZoom={pin.afterZoom} onRemove={() => setPin(null)} />

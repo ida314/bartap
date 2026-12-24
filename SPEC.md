@@ -33,7 +33,7 @@ The play area is everything between the Hudson and the East River, from Chambers
 2. The player taps the map. It zooms in on that spot and drops a pin. Tapping again moves the pin.
 3. The player locks in the guess and sees how hot it is. From the second guess on, they also see whether it was hotter or colder than the one before.
 4. The round ends after three guesses, or right away on a bullseye.
-5. The map shows the real spot, and the best guess becomes the day's score.
+5. The map shows the real spot, and the best guess becomes the day's score. Tapping the real spot searches for the bar's name and address in Google Maps, in a new tab.
 
 The distance in meters stays hidden until the round ends.
 
@@ -205,7 +205,7 @@ The list is built once, before launch, by a Python script run with `uv`. The sit
 | [MTA subway stations](https://data.ny.gov/d/39hk-dx4f) | Station names and lines |
 | [Protomaps](https://docs.protomaps.com/guide/getting-started) | The map itself |
 
-Google's data is not used. Its [terms](https://developers.google.com/maps/documentation/places/web-service/policies) don't allow saving place names or showing its places on another company's map.
+Google's data is not used. Its [terms](https://developers.google.com/maps/documentation/places/web-service/policies) don't allow saving place names or showing its places on another company's map. The link at the end of the bar game is a plain search link made from the bar's name and the address on its license or permit, so it holds nothing from Google.
 
 ### How a place gets on the list
 
@@ -223,6 +223,7 @@ The list has 4,878 places, including 666 bars. Of those bars, 636 have a name no
 ### Checks the build must pass
 
 - At least 4,500 places and 500 usable bars, every one inside the play area and backed by a license or permit.
+- Every usable bar has an address.
 - Every usable bar in exactly one neighborhood area.
 - 730 zones, each with 3 to 10 connected blocks and at least 20 places, and none repeated.
 - No map label contains the name of a bar within 150 m.

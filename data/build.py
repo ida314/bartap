@@ -148,6 +148,8 @@ class Place:
     lat: float
     lon: float
     address: str = ""
+    # The same address the way the city or the state writes it.
+    full_address: str = ""
     license: str | None = None
     permit: str | None = None
     # Who calls it a bar.
@@ -422,9 +424,10 @@ def list_places() -> list[Place]:
     permitted, public_permits = [], []
     for row in permit_rows:
         parts = split_names(row["dba"])
-        address = clean_address(f"{row.get('building', '')} {row.get('street', '')}")
+        full_address = f"{row.get('building', '')} {row.get('street', '')}"
+        address = clean_address(full_address)
         lat, lon = float(row["latitude"]), float(row["longitude"])
-        place = Place(together(*map(names, parts)), lat, lon, address, permit=row["camis"])
+        place = Place(together(*map(names, parts)), lat, lon, address, full_address, permit=row["camis"])
         permitted.append(place)
         if not NOT_PUBLIC.search(row["dba"]) and address not in EVENT_HALLS:
             # A name that's left out isn't a place, but its permit can still back another one.
@@ -434,8 +437,9 @@ def list_places() -> list[Place]:
         if not NOT_A_VENUE.search(row["description"]):
             lon, lat = row["georeference"]["coordinates"]
             all_names = together(*map(names, split_names(row.get("dba", ""))), names(row["legalname"]))
-            address = clean_address(row["actualaddressofpremises"])
-            licensed.append(Place(all_names, lat, lon, address, license=row["licensepermitid"]))
+            full_address = row["actualaddressofpremises"]
+            address = clean_address(full_address)
+            licensed.append(Place(all_names, lat, lon, address, full_address, license=row["licensepermitid"]))
     all_overture, all_permits, all_licenses = map(Nearby, (on_overture, permitted, licensed))
 
     def with_proof(record: Place) -> Place | None:
@@ -447,7 +451,7 @@ def list_places() -> list[Place]:
         if not official or ((mark := all_overture.same_as(record)) and mark.is_closed):
             return None
         # A copy, because the place collects more names below. Its address can lead to the record that's missing.
-        place = replace(record, names={**record.names}, address=official.address)
+        place = replace(record, names={**record.names}, address=official.address, full_address=official.full_address)
         license, permit = license or all_licenses.same_as(place), permit or all_permits.same_as(place)
         place.license, place.permit = license and license.license, permit and permit.permit
         return place
@@ -488,6 +492,7 @@ def write_places() -> None:
         f"only {len(places)} places": len(places) < 4500,
         f"only {len(bars)} bars": len(bars) < 500,
         "a place outside the play area": not all(map(in_play_area, places)),
+        "a bar without an address": not all(bar.full_address.strip() for bar in bars),
         "a place without a license or permit": not all(place.license or place.permit for place in places),
         f"bars that aren't in exactly one neighborhood ({', '.join(lost)})": len(lost) > 0,
     }
@@ -505,7 +510,9 @@ def write_places() -> None:
     bar_rows = []
     for bar in bars:
         proof = {"license": bar.license} if bar.license else {"permit": bar.permit}
-        bar_rows.append(row(bar, neighborhood=around[bar.name][0], **proof))
+        # Some records add a second address, like "81 LUDLOW ST AKA 246 BROOME ST". The first is enough to find it.
+        address = " ".join(re.split(r"\bAKA(?=\W|\d)|/(?!\d\b)", bar.full_address, flags=re.IGNORECASE)[0].split())
+        bar_rows.append(row(bar, address=address, neighborhood=around[bar.name][0], **proof))
     area_rows = [{"name": name, "where": NEIGHBORHOODS[name], "outline": outline} for name, outline in outlines.items()]
     folder = PUBLIC / "data"
     folder.mkdir(parents=True, exist_ok=True)

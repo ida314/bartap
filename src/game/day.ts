@@ -2,6 +2,8 @@ import type { Spot } from './score.ts'
 
 export interface Bar extends Spot {
   name: string
+  /** The building and street, as on its license or permit. */
+  address: string
   /** The name of the area it's in. */
   neighborhood: string
 }

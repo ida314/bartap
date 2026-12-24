@@ -1,3 +1,4 @@
+import type { Bar } from '../game/day.ts'
 import type { Spot, Temperature } from '../game/score.ts'
 import { Marker } from './CityMap.tsx'
 import { LOOKS } from './shapes.ts'
@@ -26,17 +27,30 @@ export function GuessMarker({ at, number, temperature, isNew }: GuessMarkerProps
   )
 }
 
-/** Where the bar really is. */
-export function BarMarker({ at, name, isNew }: { at: Spot; name: string; isNew: boolean }) {
+/** Where the bar really is. Tapping it searches for the bar in Google Maps. */
+export function BarMarker({ bar, isNew }: { bar: Bar; isNew: boolean }) {
   return (
-    <Marker at={at}>
-      <div
-        role="img"
-        aria-label={`${name} is here`}
-        className={`bg-ink size-[22px] rounded-full border-3 border-white ${isNew ? 'animate-pop animate-delay-1100' : ''}`}
-      />
+    <Marker at={bar}>
+      {/* Larger than the dot, so it's easy to tap. */}
+      <a
+        href={googleMapsSearch(bar)}
+        target="_blank"
+        rel="noreferrer"
+        draggable={false}
+        aria-label={`${bar.name} is here. Open in Google Maps`}
+        title="Open in Google Maps"
+        className={`pointer-events-auto grid size-11 place-items-center ${isNew ? 'animate-pop animate-delay-1100' : ''}`}
+      >
+        <span className="bg-ink size-[22px] rounded-full border-3 border-white" />
+      </a>
     </Marker>
   )
+}
+
+/** Google's public link format, which needs no key. It holds only our own data. */
+function googleMapsSearch({ name, address }: Bar): string {
+  const query = new URLSearchParams({ api: '1', query: `${name}, ${address}, New York, NY` })
+  return `https://www.google.com/maps/search/?${query}`
 }
 
 /** The guess that isn't locked in yet. Tapping it removes it. */

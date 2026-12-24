@@ -24,7 +24,7 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 | 5 | No answers in the map | The map files hold only land, water, parks and streets, and no bar's name appears in them, except as the name of a street. |
 | 6 | Pin | The first tap zooms in and drops a pin on the tapped spot, another tap moves it, and tapping the pin removes it. |
 | 7 | Hot or cold | Guesses at five known distances show the five temperatures, the next guess says hotter or colder, and no distance is shown. |
-| 8 | Final score | The round ends after three guesses or right away on a bullseye, the score matches the formula, and the real spot appears in the right place. |
+| 8 | Final score | The round ends after three guesses or right away on a bullseye, the score matches the formula, and the real spot appears in the right place and opens a Google Maps search for the bar. |
 | 9 | Saved result | A refresh keeps used guesses and finished scores, and the next day starts fresh. |
 
 ## Finish the bar game
