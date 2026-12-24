@@ -31,7 +31,7 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 
 | # | Feature | Passes when |
 |---|---|---|
-| 10 | Full bar list | The data build gives at least 500 bars, each inside the play area, backed by a license or permit, and with a name no other place shares. |
+| 10 | Full bar list | The data build gives at least 500 bars, each inside the play area, backed by a license or permit, and with a name no other place shares. The full list has at least 4,500 places, with no companies or offices and nothing listed twice. |
 | 11 | Neighborhood hint | It names and shades the right neighborhood, works once, and cuts the final score by 30%. |
 | 12 | Landmarks and subway stations | Washington Square Park and the W 4 St station show after the first tap, and neither shows in the full view. |
 | 13 | Landmarks keep the secret | No label contains the name of a bar within 150 m, and the Stonewall station reads "Christopher St". |

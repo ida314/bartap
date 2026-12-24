@@ -63,7 +63,7 @@ In a simulation on the real bar locations, players who knew the area scored a me
 
 ### Which bars come up
 
-Any bar on the list can come up, in random order, with no repeats until all have been used. Bars that share a name with another place are skipped, because there would be more than one right answer. That leaves 618 bars, or about 20 months. Names are shown as they are, even when they give away the neighborhood or the street. That's part of the game.
+Any bar on the list can come up, in random order, with no repeats until all have been used. Bars that share a name with another place are skipped, because there would be more than one right answer. That leaves 636 bars, or almost 21 months. When the list is rebuilt, every bar that stays on it keeps its day. Names are shown as they are, even when they give away the neighborhood or the street. That's part of the game.
 
 ## Game 2: today's zone
 
@@ -203,20 +203,20 @@ Google's data is not used. Its [terms](https://developers.google.com/maps/docume
 
 ### How a place gets on the list
 
-1. **Compare names.** Two records are the same place if they are within 90 m and, after cleaning, their names are equal, one contains the other (4 letters or more), or they are at least 78% similar. Within 45 m, sharing a distinctive first word of 6 letters or more is also enough.
-2. **Require a record.** An OpenStreetMap or Overture place must match an active liquor license or food permit. Anything Overture marks as permanently closed is dropped, and so is any Overture place with a confidence below 0.5.
-3. **Add what's missing.** A food permit that matches nothing else becomes its own place, unless the name looks like a company, caterer or staff cafeteria.
-4. **Skip licenses that aren't places to eat or drink,** such as grocery and liquor stores, wholesalers, temporary permits and boats.
-5. **Merge duplicates** within 60 m and keep every name, so any of them works in the zone game. If one of them is a bar, its name is the one shown.
-6. **Mark the bars.** A place is a bar if OpenStreetMap says bar, pub, nightclub or beer garden. It is also a bar if Overture calls it a drinking venue with at least 0.9 confidence and it has a liquor license. Hookah and juice bars don't count.
+1. **Compare names.** Two records are the same place if they are within 90 m, or within 200 m at the same official address, and, after cleaning, their names are equal, one contains the other as whole words (4 letters or more), or they are at least 78% similar. Within 45 m, sharing a distinctive first word of 6 letters or more is also enough. Common words, such as "pizza" or "Tribeca", don't count if both names end in them or if a name has nothing else. Two places that each have a permit or license of their own are only the same if their names are equal.
+2. **Require a record.** An OpenStreetMap or Overture place must match an active liquor license or food permit. A permit only counts once the city has inspected the place, because the same list also has everyone who has applied for one. Anything Overture marks as permanently closed is dropped, and so is any Overture place with a confidence below 0.5 and any name that belongs to a company, such as "Reba Realty Corp".
+3. **Add what's missing.** A food permit that matches nothing else becomes its own place, unless the name looks like a company, caterer, school or staff cafeteria, or it's for a stand inside Madison Square Garden or the Javits Center. One permit or license can name several places, such as "2A / Berlin / Old Flings", and each of them counts.
+4. **Skip licenses that aren't places to eat or drink,** such as grocery and liquor stores, wholesalers, temporary permits and boats. Breweries and extra bars inside a larger place do count.
+5. **Merge duplicates** within 60 m and keep every current name, so any of them works in the zone game. If one of them is a bar, its name is the one shown.
+6. **Mark the bars.** A place is a bar if OpenStreetMap says bar, pub, nightclub or beer garden. It is also a bar if Overture calls it a drinking venue with at least 0.9 confidence and it has a liquor license. Hookah and juice bars don't count, whichever source lists them.
 
-A small `overrides.json` file corrects the few places the rules get wrong, for example one bar listed under two names (Vazacs Horseshoe Bar and 7B Bar). It is optional, and nobody has to review the full list.
+A small `overrides.json` file corrects the places the rules get wrong, for example one bar listed under two names (Vazacs Horseshoe Bar and 7B Bar) or an office with a cafeteria. It is optional, and nobody has to review the full list.
 
-The list has 5,546 places, including 656 bars. Of those bars, 618 have a name no other place shares.
+The list has 4,878 places, including 666 bars. Of those bars, 636 have a name no other place shares.
 
 ### Checks the build must pass
 
-- At least 5,000 places and 500 usable bars, every one inside the play area and backed by a license or permit.
+- At least 4,500 places and 500 usable bars, every one inside the play area and backed by a license or permit.
 - 730 zones, each with 3 to 10 connected blocks and at least 20 places, and none repeated.
 - No map label contains the name of a bar within 150 m.
 
@@ -288,7 +288,7 @@ Don't share the link before step 6. The blog at dylanyuma.com tells browsers to 
 - **A private window gives a second try,** and so does clearing the browser's data.
 - **Days change at different times** for friends in different time zones.
 - **The list ages.** It's a snapshot, so places that close after the build stay in the game.
-- **Some places are missing or outdated even on day one.** Records can lag behind a closing, and a few real spots, such as the Boom Boom Room at The Standard, are licensed under another name.
+- **Some places are missing or outdated even on day one.** Records can lag behind a closing, and a few real bars, such as the Up On 20 rooftop, are only licensed under their hotel's name.
 
 ## Choices made for you
 

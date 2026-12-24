@@ -10,7 +10,7 @@
 
 The places come from OpenStreetMap and Overture Maps, and each one needs an active liquor license or
 food permit. "Data" in SPEC.md has the rules, and overrides.json corrects what they get wrong: "names"
-gives a record its right name, and "leaveOut" lists records to ignore and why.
+gives a record its right name, and "leaveOut" says which names to keep off the list and why.
 
 The map comes from the newest Protomaps build of OpenStreetMap. Only land, water, parks and
 streets are kept. Everything else is dropped here, including the names of places, so the map
@@ -79,24 +79,38 @@ OPENSTREETMAP_SERVERS = ("https://overpass-api.de/api/interpreter", "https://ove
 BAR_KINDS = ("bar", "pub", "nightclub", "biergarten")
 FOOD_KINDS = ("restaurant", "fast_food", "cafe", "ice_cream")
 
-# Licenses for shops, suppliers, events and boats, and for an extra bar inside a place that has its own.
+# Where OpenStreetMap keeps more names. Its old_name is left out, because that's usually the place that was there
+# before.
+OTHER_NAMES = ("alt_name", "official_name", "short_name", "loc_name", "name:en")
+
+# Licenses for shops, suppliers, events and boats.
 NOT_A_VENUE = re.compile(
-    "grocery|drug|liquor store|wine store|wholesale|import|warehouse|vendor|solicitor|"
-    "brewer|distill|winery|farm|cater|temporary|vessel|additional",
+    "grocery|drug|liquor store|wine store|wholesale|import|warehouse|vendor|solicitor|cater|temporary|vessel", re.I
+)
+# Food permits of caterers, schools and staff cafeterias, including the big firms that run those.
+NOT_PUBLIC = re.compile(
+    r"@|\bemp\b|employee|cafeteria|executive dining|cater|school|theat|flik|aramark|compass group|restaurant assoc|"
+    "google|wells fargo",
     re.I,
 )
-# Food permits of companies, caterers, schools and staff cafeterias, including the big firms that run those.
-NOT_PUBLIC = re.compile(
-    r"@|\b(llc|inc|corp|emp)\b|employee|cafeteria|cater|school|theat|flik|aramark|compass group|restaurant assoc", re.I
+# Madison Square Garden and the Javits Center, where the food stands are only for people with a ticket.
+EVENT_HALLS = {"4 p p", "655 w 34 s"}
+# The company behind a place, which players wouldn't know.
+COMPANY = re.compile(r"\b(llc|inc|corp|corporation|ltd|limited)\b", re.I)
+# Words that don't help to tell two places apart, also at the end of a longer word like "PitaBar".
+GENERIC_WORDS = re.compile(
+    r"\b(and|llc|inc|corp|ltd|restaurant|bar|caffe|cafe|nyc|new york|ny)\b|(?<=[a-z0-9]{4})(bar|cafe|nyc)\b"
 )
-# Words that don't help to tell two places apart.
-GENERIC_WORDS = re.compile(r"\b(llc|inc|corp|ltd|restaurant|bar|cafe|nyc|new york|ny)\b")
-# First words that too many places share to mean anything, most of them streets and neighborhoods.
-COMMON_FIRST_WORDS = set(
-    "alphabet american beyond bleecker bowery broadway brooklyn broome carmine chelsea chinatown christopher church coffee "
-    "corner cortlandt delancey downtown eldridge famous flatiron gansevoort garden golden gramercy greenwich hudson irving "
-    "kitchen little lounge ludlow macdougal madison manhattan mercer midtown mulberry nolita noodle orchard prince rooftop "
-    "spring square standard stanton street sullivan tavern tompkins tribeca village washington waverly".split()
+SHORT_FORMS = {"street": "st", "saint": "st", "avenue": "ave", "company": "co"}
+# Streets, neighborhoods and kinds of food, which too many places share to tell them apart.
+COMMON_WORDS = set(
+    "alphabet american bakery bbq beyond bleecker bowery broadway brooklyn broome burger carmine chelsea chicken "
+    "chinatown chinese christopher church coffee corner cortlandt cuisine delancey deli diner downtown dumpling "
+    "east eldridge famous flatiron food gansevoort garden golden gramercy greenwich grill grocery hospitality house "
+    "hudson indian irving italian japanese karaoke kitchen korean little lounge ludlow macdougal madison manhattan "
+    "market mercer mexican midtown mulberry noho nolita nomad noodle noodles omakase orchard park penn pizza "
+    "pizzeria plaza prince ramen ristorante rooftop shop soho spring square standard stanton sullivan sushi tacos "
+    "taqueria tavern tea thai tompkins tribeca union village washington waverly west wine".split()
 )
 
 
@@ -116,29 +130,56 @@ class Place:
     names: dict[str, str]
     lat: float
     lon: float
-    is_bar: bool = False
-    is_closed: bool = False
+    address: str = ""
     license: str | None = None
     permit: str | None = None
+    # Who calls it a bar.
+    osm_bar: bool = False
+    overture_bar: bool = False
+    is_hookah_bar: bool = False
+    is_closed: bool = False
 
     @property
     def name(self) -> str:
         return next(iter(self.names.values()))
 
+    @property
+    def is_bar(self) -> bool:
+        """OpenStreetMap's word is enough, but Overture's needs a liquor license to back it."""
+        return (self.osm_bar or (self.overture_bar and self.license is not None)) and not self.is_hookah_bar
+
     def absorb(self, other: "Place") -> None:
         for form, name in other.names.items():
             self.names.setdefault(form, name)
-        self.is_bar |= other.is_bar
         self.license = self.license or other.license
         self.permit = self.permit or other.permit
+        self.osm_bar |= other.osm_bar
+        self.overture_bar |= other.overture_bar
+        self.is_hookah_bar |= other.is_hookah_bar
 
 
 def clean(name: str) -> str:
     """Leaves only the words that matter, so that "The Penny Farthing" equals "PENNY FARTHING BAR INC"."""
-    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    text = re.sub(r"[&+]", " and ", re.sub(r"#\s*\d+", "", text))
-    text = " ".join(re.sub(r"[^a-z0-9 ]", "", text).split()).removeprefix("the ")
+    text = "".join(c for c in unicodedata.normalize("NFKD", name.lower()) if not unicodedata.combining(c))
+    text = re.sub(r"[&+]", " and ", re.sub(r"#\s*\d+|['’‘`.]", "", text))
+    text = re.sub(r"[\W_]+", " ", text).encode("ascii", "ignore").decode()
+    text = " ".join(SHORT_FORMS.get(word, word) for word in text.split()).removeprefix("the ")
     return " ".join(GENERIC_WORDS.sub(" ", text).split()) or text
+
+
+def clean_address(address: str) -> str:
+    """Leaves the numbers and first letters, so that "75 9TH AVE" equals "75 9 AVENUE"."""
+    return " ".join(re.findall(r"\d+|\b[a-z]", re.sub("['’]", "", address.lower())))
+
+
+def split_names(names: str) -> list[str]:
+    """One permit or license can name several bars, like "2A / BERLIN / OLD FLINGS"."""
+    return [name.strip() for name in re.split("[/;|]", names)]
+
+
+def together(*parts: dict[str, str]) -> dict[str, str]:
+    """All the names of a permit or license that has several."""
+    return {form: name for part in parts for form, name in part.items()}
 
 
 def by_form(*names: str | None) -> dict[str, str]:
@@ -152,14 +193,37 @@ def by_form(*names: str | None) -> dict[str, str]:
 
 def same_name(a: str, b: str, meters: float) -> bool:
     """Whether two cleaned names, this far apart, belong to the same place."""
-    if a == b or (min(len(a), len(b)) >= 4 and (a in b or b in a)):
+    if a == b:
         return True
-    first = a.split()[0]
-    if meters <= 45 and len(first) >= 6 and first == b.split()[0] and first not in COMMON_FIRST_WORDS:
+    # A common word that both end in says nothing, or "Almond Tribeca" would be like "Tamarind Tribeca".
+    words, others = a.split(), b.split()
+    while words and others and words[-1] == others[-1] and words[-1] in COMMON_WORDS:
+        words.pop()
+        others.pop()
+    # Neither does a name that is just one common word, like "Pizza Cafe".
+    if any(len(name) < 2 and COMMON_WORDS.issuperset(name) for name in (words, others)):
+        return False
+    a, b = " ".join(words), " ".join(others)
+    short, long = sorted((a, b), key=len)
+    letters = short.replace(" ", "")
+    # Spaces don't matter, so "Ding-a-ling" is in "DINGALING LOUNGE". Only whole words count, so "King's" isn't in
+    # "Bluestockings".
+    if len(letters) >= 4 and letters in long.replace(" ", "") and re.search(rf"\b{' ?'.join(letters)}\b", long):
         return True
-    letters = SequenceMatcher(None, a, b)
-    # The first two are quick upper limits for the third.
-    return all(ratio() >= 0.78 for ratio in (letters.real_quick_ratio, letters.quick_ratio, letters.ratio))
+    first = words[0]
+    if meters <= 45 and len(first) >= 6 and first == others[0] and first not in COMMON_WORDS:
+        return True
+    # The first two checks are quick upper limits for the third.
+    if 2 * len(short) < 0.78 * (len(short) + len(long)):
+        return False
+    matcher = SequenceMatcher(None, a, b)
+    return matcher.quick_ratio() >= 0.78 and matcher.ratio() >= 0.78
+
+
+def on_own_record(a: Place, b: Place) -> bool:
+    """Whether each has a permit or license of its own, like Big Wong and Ming Wong, two doors apart."""
+    pairs = [(x, y) for x, y in ((a.permit, b.permit), (a.license, b.license)) if x and y]
+    return bool(pairs) and all(x != y for x, y in pairs)
 
 
 def meters_between(a: Place, b: Place) -> float:
@@ -180,6 +244,7 @@ class Nearby:
 
     def __init__(self, places: Iterable[Place] = ()):
         self.squares: dict[tuple[int, int], list[Place]] = defaultdict(list)
+        self.addresses: dict[str, list[Place]] = defaultdict(list)
         for place in places:
             self.add(place)
 
@@ -188,16 +253,23 @@ class Nearby:
 
     def add(self, place: Place) -> None:
         self.squares[self.square(place)].append(place)
+        if place.address:
+            self.addresses[place.address].append(place)
 
     def same_as(self, place: Place, within: int = 90) -> Place | None:
         """Finds this same place, if it's here. An equal name beats a similar one, and then the nearest wins."""
         x, y = self.square(place)
+        around = [other for i in (-1, 0, 1) for j in (-1, 0, 1) for other in self.squares.get((x + i, y + j), ())]
+        # The city and the state sometimes put one address over 90 m apart.
+        at_address = self.addresses.get(place.address, ())
         matches = []
-        for square in ((x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
-            for other in self.squares.get(square, ()):
+        for limit, others in ((within, around), (200, at_address)):
+            for other in others:
                 meters = meters_between(place, other)
-                if meters <= within and any(same_name(a, b, meters) for a in place.names for b in other.names):
-                    matches.append((place.names.keys().isdisjoint(other.names), meters, other))
+                if meters <= limit and any(same_name(a, b, meters) for a in place.names for b in other.names):
+                    has_other_name = place.names.keys().isdisjoint(other.names)
+                    if not (has_other_name and on_own_record(place, other)):
+                        matches.append((has_other_name, meters, other))
         return min(matches, key=lambda match: match[:2])[2] if matches else None
 
 
@@ -245,14 +317,18 @@ def overture() -> list[dict]:
 
 
 def permits() -> list[dict]:
-    # The city lists every violation it finds. Grouping leaves one row per place.
-    columns = "camis, dba, latitude, longitude"
-    where = f"latitude between {SOUTH} and {NORTH} and longitude between {WEST} and {EAST} and dba is not null"
+    # The city lists every violation it finds. Grouping leaves one row per place. A place that has only applied
+    # for a permit counts as inspected in 1900.
+    columns = "camis, dba, building, street, latitude, longitude"
+    where = (
+        f"latitude between {SOUTH} and {NORTH} and longitude between {WEST} and {EAST} "
+        "and dba is not null and inspection_date > '1900-01-01'"
+    )
     return open_data("data.cityofnewyork.us/resource/43nn-pn8j", columns, where, group=columns, order="camis")
 
 
 def licenses() -> list[dict]:
-    columns = "licensepermitid, dba, legalname, description, georeference"
+    columns = "licensepermitid, dba, legalname, description, actualaddressofpremises, georeference"
     where = f"within_box(georeference, {NORTH}, {WEST}, {SOUTH}, {EAST})"
     return open_data("data.ny.gov/resource/9s3h-dpkz", columns, where, order="licensepermitid")
 
@@ -276,61 +352,89 @@ def saved(source: Callable[[], list[dict]]) -> list[dict]:
 def list_places() -> list[Place]:
     """Follows the steps under "How a place gets on the list" in SPEC.md."""
     with ThreadPoolExecutor() as pool:
-        osm_rows, overture_rows, permit_rows, license_rows = pool.map(saved, (openstreetmap, overture, permits, licenses))
-    overrides = json.loads((DATA / "overrides.json").read_text())
+        sources = openstreetmap, overture, permits, licenses
+        osm_rows, overture_rows, permit_rows, license_rows = pool.map(saved, sources)
+    path = DATA / "overrides.json"
+    overrides = {"names": {}, "leaveOut": {}} | (json.loads(path.read_text()) if path.exists() else {})
     unused = {*overrides["names"], *overrides["leaveOut"]}
 
-    def names(name: str) -> dict[str, str]:
+    def names(name: str, *others: str) -> dict[str, str]:
         unused.discard(name)
-        return {} if name in overrides["leaveOut"] else by_form(overrides["names"].get(name), name)
+        return by_form(overrides["names"].get(name), name, *others)
+
+    def is_wanted(name: str) -> bool:
+        unused.discard(name)
+        return name not in overrides["leaveOut"]
 
     on_osm = []
     for row in osm_rows:
         spot, tags = row.get("center", row), row["tags"]
-        on_osm.append(Place(names(tags["name"]), spot["lat"], spot["lon"], is_bar=tags["amenity"] in BAR_KINDS))
-    permitted = [
-        Place(names(row["dba"]), float(row["latitude"]), float(row["longitude"]), permit=row["camis"]) for row in permit_rows
-    ]
+        if not is_wanted(tags["name"]):
+            continue
+        others = [name for tag in OTHER_NAMES for name in tags.get(tag, "").split(";")]
+        is_bar = tags["amenity"] in BAR_KINDS
+        on_osm.append(Place(names(tags["name"], *others), spot["lat"], spot["lon"], osm_bar=is_bar))
+    on_overture, trusted = [], []
+    for row in overture_rows:
+        name, kinds, confidence = row["name"] or "", row["kinds"], row["confidence"] or 0
+        if not is_wanted(name):
+            continue
+        place = Place(
+            names(name),
+            row["lat"],
+            row["lon"],
+            overture_bar=confidence >= 0.9 and "alcoholic_beverage_venue" in kinds,
+            is_hookah_bar="hookah_bar" in kinds or "smoothie_juice_bar" in kinds,
+            is_closed=row["status"] == "permanently_closed",
+        )
+        on_overture.append(place)
+        if confidence >= 0.5:
+            trusted.append(place)
+    permitted, public_permits = [], []
+    for row in permit_rows:
+        parts = split_names(row["dba"])
+        address = clean_address(f"{row.get('building', '')} {row.get('street', '')}")
+        lat, lon = float(row["latitude"]), float(row["longitude"])
+        place = Place(together(*map(names, parts)), lat, lon, address, permit=row["camis"])
+        permitted.append(place)
+        if not NOT_PUBLIC.search(row["dba"]) and address not in EVENT_HALLS:
+            # A name that's left out isn't a place, but its permit can still back another one.
+            public_permits += [replace(place, names=names(part)) for part in parts if is_wanted(part)]
     licensed = []
     for row in license_rows:
         if not NOT_A_VENUE.search(row["description"]):
             lon, lat = row["georeference"]["coordinates"]
-            licensed.append(Place(by_form(row.get("dba"), row["legalname"]), lat, lon, license=row["licensepermitid"]))
-    all_permits, all_licenses = Nearby(permitted), Nearby(licensed)
+            all_names = together(*map(names, split_names(row.get("dba", ""))), names(row["legalname"]))
+            address = clean_address(row["actualaddressofpremises"])
+            licensed.append(Place(all_names, lat, lon, address, license=row["licensepermitid"]))
+    all_overture, all_permits, all_licenses = map(Nearby, (on_overture, permitted, licensed))
 
-    on_overture, trusted = [], []
-    for row in overture_rows:
-        confidence = row["confidence"] or 0
-        place = Place(names(row["name"] or ""), row["lat"], row["lon"], is_closed=row["status"] == "permanently_closed")
-        if confidence >= 0.9 and "alcoholic_beverage_venue" in row["kinds"] and "hookah_bar" not in row["kinds"]:
-            place.is_bar = all_licenses.same_as(place) is not None
-        on_overture.append(place)
-        if confidence >= 0.5:
-            trusted.append(place)
-    all_overture = Nearby(on_overture)
+    def with_proof(record: Place) -> Place | None:
+        """Adds the license and permit that back a record. Without either, or if it's closed, there's no place."""
+        if not record.names or COMPANY.search(record.name) or not in_play_area(record):
+            return None
+        license, permit = all_licenses.same_as(record), all_permits.same_as(record)
+        official = license or permit
+        if not official or ((mark := all_overture.same_as(record)) and mark.is_closed):
+            return None
+        # A copy, because the place collects more names below. Its address can lead to the record that's missing.
+        place = replace(record, names={**record.names}, address=official.address)
+        license, permit = license or all_licenses.same_as(place), permit or all_permits.same_as(place)
+        place.license, place.permit = license and license.license, permit and permit.permit
+        return place
 
     found = Nearby()
-    # The first record of a place gives it its name and position. OpenStreetMap has the best positions, but
-    # bars go before everything else, so that a bar inside a restaurant is shown under its own name.
-    known = sorted(on_osm + trusted, key=lambda place: not place.is_bar)
-    public_permits = [place for place in permitted if place.names and not NOT_PUBLIC.search(place.name)]
-    for record in known + public_permits:
-        license, permit, mark = (index.same_as(record) for index in (all_licenses, all_permits, all_overture))
-        if not in_play_area(record) or not (license or permit) or (mark and mark.is_closed):
-            continue
-        place = replace(
-            record,
-            # A copy, because the place collects more names below.
-            names={**record.names},
-            license=license and license.license,
-            permit=permit and permit.permit,
-        )
-        # A permit up to 90 m away already backs the place it matches, so it isn't one more place.
-        twin = found.same_as(place, within=90 if record.permit else 60)
-        if twin:
-            twin.absorb(place)
-        else:
-            found.add(place)
+    # A permit up to 90 m away already backs the place it matches, so it isn't one more place.
+    for within, records in ((60, on_osm + trusted), (90, public_permits)):
+        places = filter(None, map(with_proof, records))
+        # The first record of a place gives it its name and position. OpenStreetMap has the best positions, but
+        # bars go before everything else, so that a bar inside a restaurant is shown under its own name.
+        for place in sorted(places, key=lambda place: not place.is_bar):
+            twin = found.same_as(place, within)
+            if twin:
+                twin.absorb(place)
+            else:
+                found.add(place)
 
     for name in sorted(unused):
         print(f"overrides.json corrects {name!r}, but no source has that name.")
@@ -340,12 +444,10 @@ def list_places() -> list[Place]:
 def write_places() -> None:
     places = sorted(list_places(), key=lambda place: (place.name.lower(), place.lat))
     uses = Counter(form for place in places for form in place.names)
-    bars = [place for place in places if place.is_bar and uses[next(iter(place.names))] == 1]
-    # A random order, but the same one every time, so that a correction doesn't shuffle all the days.
-    bars.sort(key=lambda bar: hashlib.sha256(bar.name.encode()).digest())
+    bars = in_order([place for place in places if place.is_bar and uses[next(iter(place.names))] == 1])
 
     problems = {
-        f"only {len(places)} places": len(places) < 5000,
+        f"only {len(places)} places": len(places) < 4500,
         f"only {len(bars)} bars": len(bars) < 500,
         "a place outside the play area": not all(map(in_play_area, places)),
         "a place without a license or permit": not all(place.license or place.permit for place in places),
@@ -357,15 +459,36 @@ def write_places() -> None:
     def row(place: Place, **more: object) -> dict:
         return {"name": place.name, "lat": round(place.lat, 5), "lon": round(place.lon, 5), **more}
 
-    place_rows = [
-        row(place, otherNames=list(place.names.values())[1:]) if len(place.names) > 1 else row(place) for place in places
-    ]
+    place_rows = []
+    for place in places:
+        _, *others = place.names.values()
+        place_rows.append(row(place, otherNames=others) if others else row(place))
     bar_rows = [row(bar, license=bar.license) if bar.license else row(bar, permit=bar.permit) for bar in bars]
     folder = PUBLIC / "data"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "places.json").write_text(f"{one_per_line(place_rows)}\n")
     (folder / "bars.json").write_text(f'{{"firstDay": "{FIRST_DAY}", "bars": {one_per_line(bar_rows)}}}\n')
     print(f"{len(places)} places and {len(bars)} bars, starting {FIRST_DAY}")
+
+
+def in_order(bars: list[Place]) -> list[Place]:
+    """Puts the bars in the order they come up. A bar on the old list keeps its day, even if it has a new name now."""
+    path = PUBLIC / "data" / "bars.json"
+    old = json.loads(path.read_text())["bars"] if path.exists() else []
+    left = {bar.name: bar for bar in bars}
+    days = [left.pop(row["name"], None) for row in old]
+    spots = {(round(bar.lat, 5), round(bar.lon, 5)): bar.name for bar in left.values()}
+    for day, row in enumerate(old):
+        if days[day] is None:
+            days[day] = left.pop(spots.get((row["lat"], row["lon"]), ""), None)
+    # New bars go to the end, in a random order that is the same on every run.
+    days += sorted(left.values(), key=lambda bar: hashlib.sha256(bar.name.encode()).digest())
+    # The last ones on the list take the days of bars that are gone.
+    while None in days:
+        bar = days.pop()
+        if bar:
+            days[days.index(None)] = bar
+    return days
 
 
 def one_per_line(rows: list[dict]) -> str:
