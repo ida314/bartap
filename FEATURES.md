@@ -48,7 +48,7 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 | # | Feature | Passes when |
 |---|---|---|
 | 21 | Automatic deploys | A push to `main` runs every check and then updates the site, and a failing check stops the update. |
-| 22 | Web address | `https://bartap.dylanyuma.com` opens the game with a valid certificate. |
+| 22 | Web address | Checked by hand: `https://bartap.dylanyuma.com` opens the game with a valid certificate. |
 | 23 | Real phones | Checked by hand: a friend on an iPhone and a friend on an Android phone each finish a round. |
 
 ## Journey 2: play today's zone
