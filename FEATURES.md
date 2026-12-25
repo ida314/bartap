@@ -9,7 +9,7 @@ npm run features -- checks/06    # run the check for one feature
 
 A feature is built when `checks/` has a file that starts with its number, and done when that file passes. The report reads this list, so there is no status to update.
 
-Work on one feature at a time, in the order below. Write its check first, watch it fail, then build until it passes. A feature that's added later gets the next free number, so the numbers don't always go up.
+Work on one feature at a time, in the order below. Write its check first, watch it fail, then build until it passes. A feature that's added later gets the next free number, and a dropped one leaves a gap, so the numbers don't always run in order.
 
 ## Journey 1: play today's bar
 
@@ -35,8 +35,6 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 | 11 | Neighborhood hint | It names and shades the right neighborhood, works once, and cuts the final score by 30%. |
 | 32 | Line to the bar | A straight dotted line runs from the guess to the real spot once the guess is locked in, stays with them when the map moves, and never shows before. |
 | 33 | How to play | One small line under the bar's name says how to play until the guess is locked in, also on a 360 px phone, and the map keeps its size throughout. |
-| 12 | Landmarks and subway stations | Washington Square Park and the W 4 St station show after the first tap, and neither shows in the full view. |
-| 13 | Landmarks keep the secret | No label contains the name of a bar within 150 m, and the Stonewall station reads "Christopher St". |
 | 14 | Motion | On the start screen, one shape slowly changes. In the game, only the taxi and the boat move on their own, the guess plays one ring, and the taxi drives to the bar at the end. |
 | 15 | Reduced motion | With reduced motion turned on, nothing animates and the whole journey still passes. |
 | 16 | Keyboard | The whole journey passes using only the keyboard. |

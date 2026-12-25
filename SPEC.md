@@ -170,21 +170,15 @@ The extract is split into 68 small files, about 1.7 MB in total when compressed,
 
 ### What the map shows
 
-The map shows what Google Maps would, except the bars and restaurants. Landmarks come from OpenStreetMap (about 3,070) and subway stations from the MTA.
+The map names only neighborhoods, avenues and streets. Parks are green but have no names, and there are no landmarks or subway stations.
 
 | Zoom | Names shown |
 |---|---|
 | Whole area (about 12.2) | Neighborhoods |
-| 13.5 and up. The first tap goes to 14.5, about 17 blocks top to bottom. | Parks, subway stations, avenues, main cross streets, and landmarks with a Wikidata entry, which stands in for "well known" |
-| 15 and up | All streets, subway line letters, museums, theaters, libraries, universities, hospitals, hotels, schools and churches |
-| 16 and up | Shops, supermarkets, banks, pharmacies, gyms, galleries and everything else |
+| 13.5 and up. The first tap goes to 14.5, about 17 blocks top to bottom. | Avenues and main cross streets |
+| 15 and up | All streets |
 
-### What the map hides
-
-- Every place that serves food or drink. The data build removes the basemap's own place names from the map files.
-- Any landmark within 150 m of a bar whose name contains the bar's name or is contained in it, such as the Roxy Hotel or The Standard.
-- Any other landmark that shares a name with a restaurant within 150 m, such as a shop or hotel. Public places like parks, museums, libraries, schools and churches stay.
-- The end of "Christopher St-Stonewall". The station is shown as "Christopher St", because Stonewall Inn is one of the bars.
+No place that serves food or drink is shown. The data build removes the basemap's own place names from the map files.
 
 ## Data
 
@@ -194,13 +188,12 @@ The list is built once, before launch, by a Python script run with `uv`. The sit
 
 | Source | Used for |
 |---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), through Overpass | Bars, pubs, nightclubs, beer gardens, restaurants, fast food, cafes, ice cream shops and landmarks |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), through Overpass | Bars, pubs, nightclubs, beer gardens, restaurants, fast food, cafes and ice cream shops |
 | [Overture Maps places](https://docs.overturemaps.org/guides/places/) | Places OpenStreetMap is missing |
 | [NYC restaurant inspections](https://data.cityofnewyork.us/d/43nn-pn8j) | Proof of an active food permit |
 | [NY State active liquor licenses](https://data.ny.gov/d/9s3h-dpkz) | Proof of an active liquor license |
 | [2020 census blocks](https://data.cityofnewyork.us/d/wmsu-5muw) | City blocks for the zones |
 | [2020 neighborhood areas](https://data.cityofnewyork.us/d/9nt8-h7nd) | The neighborhood hint |
-| [MTA subway stations](https://data.ny.gov/d/39hk-dx4f) | Station names and lines |
 | [Protomaps](https://docs.protomaps.com/guide/getting-started) | The map itself |
 
 Google's data is not used. Its [terms](https://developers.google.com/maps/documentation/places/web-service/policies) don't allow saving place names or showing its places on another company's map. The link at the end of the bar game is a plain search link made from the bar's name and the address on its license or permit, so it holds nothing from Google.
@@ -224,7 +217,6 @@ The list has 4,878 places, including 666 bars. Of those bars, 636 have a name no
 - Every usable bar has an address.
 - Every usable bar in exactly one neighborhood area.
 - 730 zones, each with 3 to 10 connected blocks and at least 20 places, and none repeated.
-- No map label contains the name of a bar within 150 m.
 
 If a check fails, the script stops and keeps the old files.
 
@@ -237,7 +229,7 @@ data/
   build.py            downloads, checks and writes everything in public/
   overrides.json      hand corrections
 public/
-  data/               bars, neighborhoods and landmarks
+  data/               bars and neighborhoods
                       places, blocks and zones, loaded only by the zone game
   map/v1/             the map files and the label font
 src/
@@ -263,7 +255,7 @@ The site is live at [bartap.dylanyuma.com](https://bartap.dylanyuma.com) on GitH
 `FEATURES.md` splits this spec into small features, each with one check that passes or fails. They are built one at a time, starting with one complete journey instead of one complete layer:
 
 1. Play today's bar from start to saved score, with a starter list of 14 bars.
-2. Finish the bar game: the full bar list, the hint, landmarks, motion and the rest.
+2. Finish the bar game: the full bar list, the hint, motion and the rest.
 3. Launch the bar game on GitHub Pages and the custom domain.
 4. Zone game, released as an update.
 
