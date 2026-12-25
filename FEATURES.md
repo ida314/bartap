@@ -36,7 +36,7 @@ A friend opens the site, looks for today's bar on the map, gets a score, and sti
 | 32 | Line to the bar | A straight dotted line runs from the guess to the real spot once the guess is locked in, stays with them when the map moves, and never shows before. |
 | 33 | How to play | One small line under the bar's name says how to play until the guess is locked in, also on a 360 px phone, and the map keeps its size throughout. |
 | 14 | Motion | On the start screen, one shape slowly changes. In the game, only the taxi and the boat move on their own, also while a pin is down. The guess plays one ring, and the taxi takes the streets to the bar at twice its usual speed. |
-| 15 | Reduced motion | With reduced motion turned on, nothing animates and the whole journey still passes. |
+| 15 | Reduced motion | With reduced motion turned on, also during a visit, nothing animates and the whole journey still passes. Zooming with a mouse wheel is the one exception. |
 | 16 | Keyboard | The whole journey passes using only the keyboard. |
 | 17 | Screen sizes | At 360, 390 and 430 px wide and on a laptop, nothing is cut off and every button is at least 44 px tall. |
 | 18 | Loading problems | If the map or the bar list can't load, the screen says so, and "Try again" recovers. |

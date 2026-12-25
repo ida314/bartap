@@ -354,17 +354,3 @@ test('a refresh shows the finished round without playing it again', async ({ pag
   await page.waitForTimeout(1000)
   expect(await changes(page, before, await page.screenshot())).toEqual([])
 })
-
-test.describe('with reduced motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'reduce' } })
-
-  test('none of it shows', async ({ page }) => {
-    await openBar(page)
-    await expect(taxi(page)).toHaveCount(0)
-    await expect(boat(page)).toHaveCount(0)
-    await aim(page, spotAway(bar, 1000))
-    await submit(page)
-    await expect(page.getByText(/^\d+ points$/)).toBeVisible()
-    for (const id of ['ring', 'ride']) await expect(page.getByTestId(id)).toHaveCount(0)
-  })
-})

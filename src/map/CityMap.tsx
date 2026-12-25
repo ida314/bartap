@@ -5,7 +5,7 @@ import { type ReactNode, type Ref, use, useEffect, useEffectEvent, useImperative
 import { createPortal } from 'react-dom'
 import type { Neighborhood } from '../game/day.ts'
 import type { Spot } from '../game/score.ts'
-import { prefersReducedMotion } from '../reducedMotion.ts'
+import { prefersReducedMotion, useReducedMotion } from '../reducedMotion.ts'
 import { isInPlayArea } from './area.ts'
 import { AIM_ZOOM, BEARING, type Camera, cameraFor, keepInside } from './camera.ts'
 import { MapContext } from './context.ts'
@@ -40,6 +40,7 @@ export function CityMap({ ref, start, onTap, hasTraffic, ride, children }: CityM
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [busy, setBusy] = useState(true)
   const [isDrawn, setIsDrawn] = useState(false)
+  const isStill = useReducedMotion()
   const handleTap = useEffectEvent(onTap)
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export function CityMap({ ref, start, onTap, hasTraffic, ride, children }: CityM
       <MapContext value={map}>
         {map && children}
         {/* After the line, so the taxi drives on top of it. The pin comes later and lies on top of the taxi. */}
-        {isDrawn && !prefersReducedMotion() && <Traffic isOut={hasTraffic} ride={ride} />}
+        {isDrawn && !isStill && <Traffic isOut={hasTraffic} ride={ride} />}
       </MapContext>
     </div>
   )

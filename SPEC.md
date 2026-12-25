@@ -153,7 +153,7 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 | A zone answer is right | A dot lands on the place with a single ring. |
 | The start screen is open | One shape slowly changes through the five temperature shapes, 5 seconds from one to the next. It never rests, so they blend into each other. |
 
-No more than two things ever move on their own, and nothing loops over text in the full view. That's why "Gramercy" and "East Village" sit a little to the side of 2nd Ave. On a closer map, the taxi can pass over street names and under the pin. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
+No more than two things ever move on their own, and nothing loops over text in the full view. That's why "Gramercy" and "East Village" sit a little to the side of 2nd Ave. On a closer map, the taxi can pass over street names and under the pin. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works, also when the setting is changed during a visit. The one exception is zooming with a mouse wheel, which the map library always smooths over about 0.2 seconds.
 
 ### The taxi's way to the bar
 

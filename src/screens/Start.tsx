@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { dateKey } from '../game/day.ts'
 import { LOOKS } from '../map/shapes.ts'
-import { prefersReducedMotion } from '../reducedMotion.ts'
+import { useReducedMotion } from '../reducedMotion.ts'
 import { useRecord } from './useRecord.ts'
 
 export function Start() {
@@ -27,13 +27,14 @@ const MS_PER_CHANGE = 5000
 /** Slowly turns into each of the five temperature shapes. It never rests on one, so they blend into each other. */
 function ChangingShape() {
   const shape = useRef<HTMLDivElement>(null)
+  const isStill = useReducedMotion()
 
   useEffect(() => {
-    if (prefersReducedMotion()) return
+    if (isStill) return
     const looks = TOUR.map(({ color, outline }) => ({ backgroundColor: color, clipPath: outline }))
     const animation = shape.current!.animate(looks, { duration: (TOUR.length - 1) * MS_PER_CHANGE, iterations: Infinity })
     return () => animation.cancel()
-  }, [])
+  }, [isStill])
 
   const { color, outline } = LOOKS.hot
   return <div ref={shape} aria-hidden data-testid="start-shape" className="size-48" style={{ backgroundColor: color, clipPath: outline }} />

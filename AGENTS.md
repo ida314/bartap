@@ -36,7 +36,7 @@ uv run data/build.py             # rebuild the lists, then download the map agai
 
 **Never give the answer away.** The map must not show the name of any bar or restaurant, and nothing about the distance shows until the guess is locked in.
 
-**Keep the screen calm.** At most two things move on their own, and there's one action on screen at a time. Nothing animates if the device asks for reduced motion.
+**Keep the screen calm.** At most two things move on their own, and there's one action on screen at a time. Nothing animates if the device asks for reduced motion, except the map library's own smoothing of mouse-wheel zoom.
 
 **Don't edit generated files.** `data/build.py` writes everything in `public/data/` and `public/map/`. Put corrections in `data/overrides.json` and run the script again.
 
