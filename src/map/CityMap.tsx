@@ -10,7 +10,7 @@ import { isInPlayArea } from './area.ts'
 import { AIM_ZOOM, BEARING, type Camera, cameraFor, keepInside } from './camera.ts'
 import { MapContext } from './context.ts'
 import { cityStyle, pierColor } from './style.ts'
-import { Traffic } from './traffic.tsx'
+import { type Ride, Traffic } from './traffic.tsx'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -26,15 +26,15 @@ interface CityMapProps {
   /** What the camera shows at first. */
   start: Spot[]
   onTap: (spot: Spot) => void
-  /** Whether the taxi and the boat are out. */
+  /** Whether the taxi and the boat are on their usual way. */
   hasTraffic: boolean
-  /** Sends the taxi here once, from wherever it was last. */
-  taxiTo: Spot | null
+  /** The taxi's trip at the end of the round. */
+  ride: Ride | null
   /** Markers and shading. */
   children?: ReactNode
 }
 
-export function CityMap({ ref, start, onTap, hasTraffic, taxiTo, children }: CityMapProps) {
+export function CityMap({ ref, start, onTap, hasTraffic, ride, children }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const shown = useRef(start)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
@@ -94,8 +94,8 @@ export function CityMap({ ref, start, onTap, hasTraffic, taxiTo, children }: Cit
     <div ref={container} className="h-full" aria-busy={busy}>
       <MapContext value={map}>
         {map && children}
-        {/* After the line, so the taxi drives on top of it. */}
-        {isDrawn && <Traffic isOut={hasTraffic} taxiTo={taxiTo} />}
+        {/* After the line, so the taxi drives on top of it. The pin comes later and lies on top of the taxi. */}
+        {isDrawn && !prefersReducedMotion() && <Traffic isOut={hasTraffic} ride={ride} />}
       </MapContext>
     </div>
   )

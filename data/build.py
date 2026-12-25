@@ -4,14 +4,17 @@
 # ///
 """Writes everything in public/data and public/map.
 
-    uv run data/build.py           # both
-    uv run data/build.py places    # only public/data
+    uv run data/build.py           # everything
+    uv run data/build.py places    # only the places, bars and neighborhoods in public/data
+    uv run data/build.py streets   # only the taxi's streets in public/data
     uv run data/build.py map       # only public/map
 
 The places come from OpenStreetMap and Overture Maps, and each one needs an active liquor license or
 food permit. "Data" in SPEC.md has the rules, and overrides.json corrects what they get wrong: "names"
 gives a record its right name, and "leaveOut" says which names to keep off the list and why. The
 neighborhoods for the hint are the city's own areas.
+
+The streets come from OpenStreetMap too. The taxi finds its way to the bar with them.
 
 The map comes from the newest Protomaps build of OpenStreetMap. Only land, water, parks and
 streets are kept. Everything else is dropped here, including the names of places, so the map
@@ -79,6 +82,9 @@ FIRST_DAY = "2026-12-23"
 OPENSTREETMAP_SERVERS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 BAR_KINDS = ("bar", "pub", "nightclub", "biergarten")
 FOOD_KINDS = ("restaurant", "fast_food", "cafe", "ice_cream")
+
+# Streets a taxi would take. The highways along the river and the tunnels are left out.
+STREET_KINDS = ("trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street")
 
 # Where OpenStreetMap keeps more names. Its old_name is left out, because that's usually the place that was there
 # before.
@@ -300,7 +306,16 @@ class Nearby:
 
 def openstreetmap() -> list[dict]:
     kinds = "|".join(BAR_KINDS + FOOD_KINDS)
-    query = f'[out:json][timeout:50];nwr[amenity~"^({kinds})$"][name]({SOUTH},{WEST},{NORTH},{EAST});out center tags;'
+    return overpass(f'nwr[amenity~"^({kinds})$"][name]({SOUTH},{WEST},{NORTH},{EAST});out center tags;')
+
+
+def streets() -> list[dict]:
+    kinds = "|".join(STREET_KINDS)
+    return overpass(f'way[highway~"^({kinds})(_link)?$"]({SOUTH},{WEST},{NORTH},{EAST});out geom;')
+
+
+def overpass(question: str) -> list[dict]:
+    query = f"[out:json][timeout:50];{question}"
     # These servers are often too busy at first.
     for server in OPENSTREETMAP_SERVERS * 4:
         try:
@@ -547,6 +562,81 @@ def one_per_line(rows: list[dict]) -> str:
     return "[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n]"
 
 
+def write_streets() -> None:
+    """Writes the streets between two corners as lines. Every corner can be reached from every other one."""
+    spots: dict[int, tuple[float, float]] = {}
+    ahead: dict[int, set[int]] = defaultdict(set)
+    for way in saved(streets):
+        tags = way["tags"]
+        if tags.get("tunnel", "no") != "no" or tags.get("access") in ("no", "private"):
+            continue
+        spots |= {node: (spot["lat"], spot["lon"]) for node, spot in zip(way["nodes"], way["geometry"])}
+        for a, b in zip(way["nodes"], way["nodes"][1:]):
+            if not all(is_inside(Place({}, *spots[node]), OUTLINE) for node in (a, b)):
+                continue
+            if tags.get("oneway") != "-1":
+                ahead[a].add(b)
+            if tags.get("oneway", "no") in ("no", "-1") and tags.get("junction") != "roundabout":
+                ahead[b].add(a)
+    behind: dict[int, set[int]] = defaultdict(set)
+    for a, others in ahead.items():
+        for b in others:
+            behind[b].add(a)
+
+    def reached(start: int, ways: dict[int, set[int]]) -> set[int]:
+        found, left = {start}, [start]
+        while left:
+            new = ways.get(left.pop(), set()) - found
+            found |= new
+            left += new
+        return found
+
+    # The corner of 2nd Ave and 14th St, or a spot next to it.
+    middle = min(ahead, key=lambda node: math.dist(spots[node], (40.732, -73.9851)))
+    connected = reached(middle, ahead) & reached(middle, behind)
+    ahead = {a: ahead[a] & connected for a in connected}
+    behind = {a: behind[a] & connected for a in connected}
+
+    def is_corner(node: int) -> bool:
+        """Anything but a bend in one street, where the way on is the same in both directions or only one."""
+        around = ahead[node] | behind[node]
+        return len(around) != 2 or len(ahead[node]) != len(behind[node])
+
+    rows, done = [], set()
+    for start in sorted(filter(is_corner, connected)):
+        for step in sorted(ahead[start]):
+            line = [start, step]
+            while not is_corner(line[-1]):
+                line.append(next(node for node in ahead[line[-1]] if node != line[-2]))
+            one_way = line[-2] not in ahead[line[-1]]
+            if not one_way and tuple(reversed(line)) in done:
+                continue
+            done.add(tuple(line))
+            points = [[round(value, 5) for value in spots[node]] for node in simplify(line, spots)]
+            rows.append({"oneWay": one_way, "line": points})
+    if len(rows) < 1500:
+        raise SystemExit(f"Kept the old streets, because only {len(rows)} were found.")
+    text = f"{one_per_line(rows)}\n"
+    (PUBLIC / "data" / "streets.json").write_text(text)
+    print(f"{len(rows)} streets, {len(gzip.compress(text.encode())) // 1000} KB compressed")
+
+
+def simplify(line: list[int], spots: dict[int, tuple[float, float]]) -> list[int]:
+    """Leaves out points less than 1.5 m from the line without them."""
+    (x1, y1), *between, (x2, y2) = [(spots[node][1] * 84357, spots[node][0] * 111132) for node in line]
+    length = math.hypot(x2 - x1, y2 - y1)
+
+    def away(x: float, y: float) -> float:
+        if length == 0:
+            return math.hypot(x - x1, y - y1)
+        return abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / length
+
+    furthest = max(range(len(between)), key=lambda i: away(*between[i]), default=None)
+    if furthest is None or away(*between[furthest]) < 1.5:
+        return [line[0], line[-1]]
+    return simplify(line[: furthest + 2], spots)[:-1] + simplify(line[furthest + 1 :], spots)
+
+
 def newest_build() -> str:
     today = datetime.datetime.now(datetime.UTC).date()
     for days_ago in range(7):
@@ -643,6 +733,6 @@ def write_map() -> None:
 
 
 if __name__ == "__main__":
-    parts = {"places": write_places, "map": write_map}
+    parts = {"places": write_places, "streets": write_streets, "map": write_map}
     for part in sys.argv[1:] or parts:
         parts[part]()

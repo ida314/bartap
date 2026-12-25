@@ -1,4 +1,5 @@
 import { distanceInMeters, type Spot } from '../game/score.ts'
+import { between } from './streets.ts'
 
 /** A point on the screen. */
 export interface Point {
@@ -6,13 +7,27 @@ export interface Point {
   y: number
 }
 
-/** The spot this far along a route, where 0 is its start and 1 its end. After the end it starts over. */
-export function spotAlong(route: Spot[], progress: number): Spot {
-  const lengths = route.slice(1).map((spot, i) => distanceInMeters(route[i], spot))
-  let left = (progress % 1) * lengths.reduce((sum, length) => sum + length, 0)
-  let leg = 0
-  while (leg < lengths.length - 1 && left > lengths[leg]) left -= lengths[leg++]
-  const [from, to] = [route[leg], route[leg + 1]]
-  const share = left / lengths[leg]
-  return { lat: from.lat + (to.lat - from.lat) * share, lon: from.lon + (to.lon - from.lon) * share }
+/** Turns are rounded this much, in pixels. */
+const TURN = 6
+
+export const lengthOf = (route: Spot[]) => route.slice(1).reduce((sum, spot, i) => sum + distanceInMeters(route[i], spot), 0)
+
+/** What's left of a route after this many meters. It starts with the spot reached by then. */
+export function restOf(route: Spot[], meters: number): Spot[] {
+  const [from, to, ...others] = route
+  const length = distanceInMeters(from, to)
+  if (meters > length && others.length > 0) return restOf(route.slice(1), meters - length)
+  return [between(from, to, length > 0 ? Math.min(meters / length, 1) : 0), to, ...others]
+}
+
+/** An SVG path along these points, with rounded turns. */
+export function roundedPath(points: Point[]): string {
+  /** On the way from a to b, but at most halfway. */
+  const step = (a: Point, b: Point) => {
+    const share = Math.min(TURN / (Math.hypot(b.x - a.x, b.y - a.y) || 1), 0.5)
+    return `${a.x + (b.x - a.x) * share} ${a.y + (b.y - a.y) * share}`
+  }
+  const turns = points.slice(1, -1).map((point, i) => `L${step(point, points[i])}Q${point.x} ${point.y} ${step(point, points[i + 2])}`)
+  const [first, last] = [points[0], points.at(-1)!]
+  return `M${first.x} ${first.y}${turns.join('')}L${last.x} ${last.y}`
 }

@@ -75,7 +75,7 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
       </header>
 
       <div className="bg-water min-h-0 flex-1">
-        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim} hasTraffic={!pin && !guess} taxiTo={guess && isNew ? bar : null}>
+        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim} hasTraffic={!guess} ride={guess && isNew ? { to: bar, view: [guess, bar] } : null}>
           {usedHint && <Shade outline={neighborhood.outline} />}
           {guess && temperature && (
             <>
@@ -155,7 +155,7 @@ function Hint({ where, isUsed, onTake }: { where: string; isUsed: boolean; onTak
   )
 }
 
-/** What the panel says while no pin is down. A new score waits until the taxi has reached the bar. */
+/** What the panel says while no pin is down. A new score appears once the line to the bar is there. */
 function Result({ meters, score, isNew }: { meters: number | null; score: number | null; isNew: boolean }) {
   if (meters === null) return <Message title="Where is it?" line="Tap the map to zoom in and aim." />
 
@@ -165,7 +165,7 @@ function Result({ meters, score, isNew }: { meters: number | null; score: number
     </>
   )
   return (
-    <div className={isNew ? 'animate-show animate-delay-2550' : ''}>
+    <div className={isNew ? 'animate-show animate-delay-1150' : ''}>
       <Message title={`${score} points`} line={line} />
     </div>
   )

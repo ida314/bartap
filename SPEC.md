@@ -145,15 +145,22 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 
 | When | What moves |
 |---|---|
-| The full map is open and no pin is down | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson. Nothing else. |
+| Until the guess is locked in | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson, also while a pin is down. Nothing else moves on its own. |
 | The player taps the map | The map zooms in, then the pin lands. |
 | The neighborhood hint is used | The map zooms out. |
 | The guess is locked in | The map moves to fit the guess and the real bar, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
-| The round ends | The dotted line fades in, and the taxi drives straight to the real bar from where it was when the pin went down. If that's outside the view, it comes in at the edge. Then the score appears. |
+| The round ends | The dotted line fades in, and then the score appears. Meanwhile the taxi leaves its loop and takes the streets to the real bar, where it stays parked until the map is closed. |
 | A zone answer is right | A dot lands on the place with a single ring. |
 | The start screen is open | One shape slowly changes through the five temperature shapes. |
 
-No more than two things ever move on their own, and nothing loops near the pin or over text. That's why the taxi and the boat are gone while a pin is down, once the guess is locked in, and from zoom 13.5, where street names appear. The taxi stands still while it's gone. "Gramercy" and "East Village" sit a little to the side of 2nd Ave for the same reason. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
+No more than two things ever move on their own, and nothing loops over text in the full view. That's why "Gramercy" and "East Village" sit a little to the side of 2nd Ave. On a closer map, the taxi can pass over street names and under the pin. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
+
+### The taxi's way to the bar
+
+- It sets off from wherever it is when the guess is locked in, without turning around, and takes the shortest way that respects one-way streets. Turn bans are left out. The search is A*, over the streets in `streets.json`.
+- It always drives 135 m a second, so a typical trip of 1.8 km takes 13 seconds. The score doesn't wait for it.
+- If it starts outside the final view, that part of the trip is left out and it drives in from the edge.
+- It stops on the street closest to the bar. If the streets didn't load, there is no trip.
 
 ### Type and color
 
@@ -188,7 +195,7 @@ The list is built once, before launch, by a Python script run with `uv`. The sit
 
 | Source | Used for |
 |---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), through Overpass | Bars, pubs, nightclubs, beer gardens, restaurants, fast food, cafes and ice cream shops |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), through Overpass | Bars, pubs, nightclubs, beer gardens, restaurants, fast food, cafes and ice cream shops, and the streets for the taxi |
 | [Overture Maps places](https://docs.overturemaps.org/guides/places/) | Places OpenStreetMap is missing |
 | [NYC restaurant inspections](https://data.cityofnewyork.us/d/43nn-pn8j) | Proof of an active food permit |
 | [NY State active liquor licenses](https://data.ny.gov/d/9s3h-dpkz) | Proof of an active liquor license |
@@ -216,6 +223,7 @@ The list has 4,878 places, including 666 bars. Of those bars, 636 have a name no
 - At least 4,500 places and 500 usable bars, every one inside the play area and backed by a license or permit.
 - Every usable bar has an address.
 - Every usable bar in exactly one neighborhood area.
+- At least 1,500 streets, and every corner can be reached from every other one.
 - 730 zones, each with 3 to 10 connected blocks and at least 20 places, and none repeated.
 
 If a check fails, the script stops and keeps the old files.
@@ -229,7 +237,7 @@ data/
   build.py            downloads, checks and writes everything in public/
   overrides.json      hand corrections
 public/
-  data/               bars and neighborhoods
+  data/               bars, neighborhoods and streets
                       places, blocks and zones, loaded only by the zone game
   map/v1/             the map files and the label font
 src/
@@ -270,7 +278,7 @@ The bar game went live on December 23, 2026, before step 2 was finished. `npm ru
 - Refreshing before the guess is locked in keeps a hint that was used. Refreshing afterwards shows the result.
 - The scoring tests pass: 0 m gives 1000, 80 m gives 852, 400 m gives 449 and 1 km gives 135. With the hint, 1000 becomes 700.
 - No bar or restaurant name can be read on the map at any zoom.
-- With nobody touching the map, only the taxi and the boat move, and only in the full view.
+- With nobody touching the map, only the taxi and the boat move.
 
 **Zone game**
 

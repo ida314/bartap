@@ -1,28 +1,25 @@
-import { type CSSProperties, type ReactNode, type Ref, use, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, type ReactNode, type Ref, type RefObject, use, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Spot } from '../game/score.ts'
-import { prefersReducedMotion } from '../reducedMotion.ts'
-import { type Point, spotAlong } from './route.ts'
+import { cameraFor, isInView, type Size } from './camera.ts'
 import { MapContext } from './context.ts'
-import { CLOSE } from './style.ts'
+import { lengthOf, restOf, roundedPath } from './route.ts'
+import { findRoute, type Street } from './streets.ts'
 
-/** Down 2nd Ave, across Houston St and up 6th Ave, along the streets in the map files. */
+/** Down 2nd Ave, across Houston St and up 6th Ave, along the streets in streets.json. */
 const TAXI_ROUTE: Spot[] = [
   { lat: 40.7447, lon: -73.97595 },
-  { lat: 40.7411, lon: -73.9786 },
-  { lat: 40.73928, lon: -73.9799 },
-  { lat: 40.72564, lon: -73.98982 },
-  { lat: 40.72373, lon: -73.99118 },
-  { lat: 40.72414, lon: -73.99286 },
-  { lat: 40.72457, lon: -73.99431 },
-  { lat: 40.72545, lon: -73.99684 },
-  { lat: 40.7264, lon: -73.99917 },
-  { lat: 40.72782, lon: -74.00132 },
-  { lat: 40.7282, lon: -74.00285 },
-  { lat: 40.72967, lon: -74.00235 },
-  { lat: 40.73171, lon: -74.00079 },
-  { lat: 40.74644, lon: -73.99024 },
-  { lat: 40.7497, lon: -73.98784 },
+  { lat: 40.72741, lon: -73.98853 },
+  { lat: 40.72411, lon: -73.99096 },
+  { lat: 40.72379, lon: -73.99124 },
+  { lat: 40.72423, lon: -73.99265 },
+  { lat: 40.72514, lon: -73.99525 },
+  { lat: 40.72559, lon: -73.99699 },
+  { lat: 40.72847, lon: -74.0028 },
+  { lat: 40.7297, lon: -74.00219 },
+  { lat: 40.73106, lon: -74.00141 },
+  { lat: 40.74667, lon: -73.99007 },
+  { lat: 40.7494, lon: -73.98804 },
 ]
 
 /** Down the Hudson, clear of the piers, and out into the harbor. */
@@ -35,25 +32,34 @@ const BOAT_ROUTE: Spot[] = [
   { lat: 40.704, lon: -74.026 },
 ]
 
-const TAXI_SECONDS = 48
-/** How far along its route the taxi is when the map opens. */
-const TAXI_HEAD_START = 7
+/** How many meters the taxi drives in a second, before and after the guess. */
+const TAXI_SPEED = 135
+const LOOP_SECONDS = lengthOf(TAXI_ROUTE) / TAXI_SPEED
+/** How long the taxi has been on its way when the map opens. */
+const HEAD_START_SECONDS = 7
+/** How long the map takes to move once the guess is locked in. */
+const MAP_MOVE_SECONDS = 0.8
 
-interface TrafficProps {
-  /** Whether the taxi and the boat are out. */
-  isOut: boolean
-  /** Where the taxi goes at the end of the round, from wherever it was last. */
-  taxiTo: Spot | null
+export interface Ride {
+  to: Spot
+  /** The spots that the map shows at the end. */
+  view: Spot[]
 }
 
-/** The taxi and the boat, which move on their own in the full view. They would cover street names on a closer map. */
-export function Traffic({ isOut, taxiTo }: TrafficProps) {
-  const isFullView = useIsFullView()
-  // How long the taxi has been driving. It stands still while it's gone.
-  const [taxiTime, setTaxiTime] = useState(0)
-  if (prefersReducedMotion()) return null
-  if (taxiTo) return <RideToBar from={spotAlong(TAXI_ROUTE, (taxiTime / 1000 + TAXI_HEAD_START) / TAXI_SECONDS)} to={taxiTo} />
-  if (!isOut || !isFullView) return null
+interface TrafficProps {
+  /** Whether the taxi and the boat are on their usual way. */
+  isOut: boolean
+  /** The taxi's trip at the end of the round, from wherever it is by then. */
+  ride: Ride | null
+}
+
+/** The taxi and the boat. */
+export function Traffic({ isOut, ride }: TrafficProps) {
+  const streets = useStreets()
+  const taxi = useRef<HTMLDivElement>(null)
+  // Without the streets, the taxi can't find the way and stays out of the picture.
+  if (ride) return streets && <RideToBar streets={streets} loopingTaxi={taxi} {...ride} />
+  if (!isOut) return null
   return (
     <>
       {/* Both are already on their way when the map opens. */}
@@ -63,39 +69,58 @@ export function Traffic({ isOut, taxiTo }: TrafficProps) {
           <rect x="4" y="2.2" width="6" height="3.6" rx="1" fill="#2f5bff" />
         </svg>
       </Vehicle>
-      <CruisingTaxi startTime={taxiTime} onLeave={setTaxiTime} />
+      <Vehicle
+        ref={taxi}
+        id="taxi"
+        route={TAXI_ROUTE}
+        className="animate-drive"
+        style={{ animationDuration: `${LOOP_SECONDS}s`, animationDelay: `-${HEAD_START_SECONDS}s` }}
+      >
+        <Taxi />
+      </Vehicle>
     </>
   )
 }
 
-/** The taxi on its usual route. It says how long it has driven when it leaves the screen, and goes on from there. */
-function CruisingTaxi({ startTime, onLeave }: { startTime: number; onLeave: (time: number) => void }) {
-  const taxi = useRef<HTMLDivElement>(null)
-  const [firstTime] = useState(startTime)
+/** The streets load on the side. The game doesn't need them until the guess is locked in, and works without them. */
+function useStreets(): Street[] | null {
+  const [streets, setStreets] = useState<Street[] | null>(null)
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}data/streets.json`)
+      .then((response) => response.json())
+      .then(setStreets, () => {})
+  }, [])
+  return streets
+}
 
-  // A layout effect, because the animation is gone once the taxi has left the page.
-  useLayoutEffect(() => {
-    const [animation] = taxi.current!.getAnimations()
-    animation.currentTime = firstTime
-    return () => onLeave(Number(animation.currentTime))
-  }, [firstTime, onLeave])
-
-  const style = { animationDuration: `${TAXI_SECONDS}s`, animationDelay: `-${TAXI_HEAD_START}s` }
+/** The taxi's trip along the streets to the bar, where it stays. It takes over from the taxi on the loop. */
+function RideToBar({ streets, loopingTaxi, to, view }: Ride & { streets: Street[]; loopingTaxi: RefObject<HTMLDivElement | null> }) {
+  const map = use(MapContext)!
+  const [route] = useState(() => {
+    // This runs just before the looping taxi leaves the page, so it still knows how long it has driven.
+    const loopTime = loopingTaxi.current?.getAnimations()[0]?.currentTime
+    if (loopTime == null) return null
+    const [spot, ahead] = restOf(TAXI_ROUTE, ((Number(loopTime) / 1000 + HEAD_START_SECONDS) % LOOP_SECONDS) * TAXI_SPEED)
+    const route = findRoute(streets, spot, ahead, to)
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    return route && fromEdge(route, view, { width, height })
+  })
+  if (!route) return null
   return (
-    <Vehicle ref={taxi} id="taxi" route={TAXI_ROUTE} className="animate-drive" style={style}>
+    // On top of the markers, or the bar's dot would hide it once it's there.
+    <Vehicle id="ride" route={route} className="animate-ride z-1" style={{ animationDuration: `${lengthOf(route) / TAXI_SPEED}s` }}>
       <Taxi />
     </Vehicle>
   )
 }
 
-/** The taxi's trip to the bar, at the end of the round. It waits for the map to come to rest. */
-function RideToBar({ from, to }: { from: Spot; to: Spot }) {
-  const [route] = useState([from, to])
-  return (
-    <Vehicle id="ride" route={route} startsInView className="animate-ride">
-      <Taxi />
-    </Vehicle>
-  )
+/** Leaves out the start of a route if it's outside the final view, so the taxi drives in just as the map comes to rest. */
+function fromEdge(route: Spot[], view: Spot[], size: Size): Spot[] {
+  const camera = cameraFor(view, size)
+  const length = lengthOf(route)
+  let hidden = 0
+  while (hidden < length && !isInView(restOf(route, hidden)[0], camera, size)) hidden += 10
+  return restOf(route, Math.max(hidden - MAP_MOVE_SECONDS * TAXI_SPEED, 0))
 }
 
 function Taxi() {
@@ -111,29 +136,26 @@ interface VehicleProps {
   id: string
   ref?: Ref<HTMLDivElement>
   route: Spot[]
-  /** Starts at the edge of the screen if the route starts further out. */
-  startsInView?: boolean
   className: string
   style?: CSSProperties
   children: ReactNode
 }
 
 /** Something that moves along a route, which follows the map. Taps go through it. */
-function Vehicle({ ref, id, route, startsInView = false, className, style, children }: VehicleProps) {
+function Vehicle({ ref, id, route, className, style, children }: VehicleProps) {
   const map = use(MapContext)!
   const vehicle = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => vehicle.current!)
 
   useEffect(() => {
     function draw() {
-      const points: Point[] = route.map(({ lat, lon }) => map.project([lon, lat]))
-      if (startsInView) points[0] = enterAt(points[0], points[1], map.getContainer())
-      vehicle.current!.style.offsetPath = `path('M${points.map(({ x, y }) => `${x} ${y}`).join('L')}')`
+      const points = route.map(({ lat, lon }) => map.project([lon, lat]))
+      vehicle.current!.style.offsetPath = `path('${roundedPath(points)}')`
     }
     draw()
     const move = map.on('move', draw)
     return () => move.unsubscribe()
-  }, [map, route, startsInView])
+  }, [map, route])
 
   return createPortal(
     <div ref={vehicle} aria-hidden data-testid={id} className={`pointer-events-none absolute top-0 left-0 ${className}`} style={style}>
@@ -141,26 +163,4 @@ function Vehicle({ ref, id, route, startsInView = false, className, style, child
     </div>,
     map.getCanvasContainer(),
   )
-}
-
-/** Where the line from a point to a target on the screen comes into view, or the point itself if it's in view already. */
-function enterAt(from: Point, target: Point, { clientWidth, clientHeight }: HTMLElement): Point {
-  // How much of the way is outside the edges, in each direction.
-  const outside = (start: number, end: number, size: number) =>
-    start < 0 ? start / (start - end) : start > size ? (start - size) / (start - end) : 0
-  const skipped = Math.max(outside(from.x, target.x, clientWidth), outside(from.y, target.y, clientHeight))
-  return { x: from.x + (target.x - from.x) * skipped, y: from.y + (target.y - from.y) * skipped }
-}
-
-/** Whether the map is far enough out to name only neighborhoods. */
-function useIsFullView(): boolean {
-  const map = use(MapContext)!
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const zoom = map.on('zoom', onChange)
-      return () => zoom.unsubscribe()
-    },
-    [map],
-  )
-  return useSyncExternalStore(subscribe, () => map.getZoom() < CLOSE)
 }

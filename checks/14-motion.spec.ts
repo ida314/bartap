@@ -1,6 +1,25 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
+import type { Spot } from '../src/game/score.ts'
 import { cameraFor } from '../src/map/camera.ts'
-import { aim, barOn, expect, lockIn, mapBox, mapIsStill, openBar, pin, readPixels, spotAway, submit, test, toPixel, toSpot, TODAY } from './helpers.ts'
+import {
+  aim,
+  barOn,
+  expect,
+  lockIn,
+  mapBox,
+  mapIsStill,
+  metersBetween,
+  openBar,
+  readPixels,
+  spotAway,
+  submit,
+  tapMap,
+  test,
+  toPixel,
+  toSpot,
+  TODAY,
+} from './helpers.ts'
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } })
 
@@ -168,27 +187,48 @@ for (const phone of [390, 360]) {
   })
 }
 
-test('they are gone while a pin is down or the map is close', async ({ page }) => {
+test('they stay while a pin is down, under it, and taps go through them', async ({ page }) => {
   await openBar(page)
-  const parked = await parkTaxi(page, 0.6)
-  await aim(page, spotAway(bar, 1000))
-  await expect(taxi(page)).toHaveCount(0)
-  await expect(boat(page)).toHaveCount(0)
-  await pin(page).tap()
-  await expect(pin(page)).toHaveCount(0)
-  await page.waitForTimeout(300)
-  await expect(taxi(page)).toHaveCount(0)
-
-  // The hint zooms out to the full view.
-  await page.getByRole('button', { name: 'Show the neighborhood' }).tap()
+  const { width, height } = await mapBox(page)
+  const parked = await parkTaxi(page, 0.3)
+  // This tap lands right on the taxi.
+  await tapMap(page, parked, cameraFor([], { width, height }))
   await expect(taxi(page)).toHaveCount(1)
   await expect(boat(page)).toHaveCount(1)
-  // The taxi goes on from where it was.
-  await mapIsStill(page)
-  const { width, height } = await mapBox(page)
-  const [now, before] = [middle(await boxOf(page, 'taxi')), await toPixel(page, parked, cameraFor([], { width, height }))]
-  expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(40)
+  const isUnderPin = await taxi(page).evaluate((element) => {
+    const marker = document.querySelector('[aria-label="Remove the pin"]')!
+    return Boolean(element.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+  expect(isUnderPin).toBe(true)
+
+  // It's still on the same spot of the closer map, and drives on from there.
+  const camera = cameraFor([parked], { width, height })
+  const [now, expected] = [middle(await boxOf(page, 'taxi')), await toPixel(page, parked, camera)]
+  expect(Math.hypot(now.x - expected.x, now.y - expected.y)).toBeLessThan(4)
+  await taxi(page).evaluate((element) => element.getAnimations()[0].play())
+  await expect.poll(async () => Math.abs(middle(await boxOf(page, 'taxi')).y - now.y)).toBeGreaterThan(30)
 })
+
+/** The city's streets, and whether each goes only from the start of its line to the end. */
+const streets: { oneWay: boolean; line: number[][] }[] = JSON.parse(readFileSync(new URL('../public/data/streets.json', import.meta.url), 'utf8'))
+
+/** Whether some street runs through the middle of this step, in its direction. */
+function followsStreet(from: Spot, to: Spot): boolean {
+  const flat = ({ lat, lon }: Spot) => ({ x: lon * 84357, y: lat * 111132 })
+  const [a, b] = [flat(from), flat(to)]
+  const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2]
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  return streets.some(({ oneWay, line }) =>
+    line.slice(1).some(([lat, lon], i) => {
+      const [start, end] = [flat({ lat: line[i][0], lon: line[i][1] }), flat({ lat, lon })]
+      const [sx, sy] = [end.x - start.x, end.y - start.y]
+      const share = Math.min(Math.max(((x - start.x) * sx + (y - start.y) * sy) / (sx * sx + sy * sy), 0), 1)
+      const away = Math.hypot(start.x + share * sx - x, start.y + share * sy - y)
+      const turn = (dx * sx + dy * sy) / (Math.hypot(dx, dy) * Math.hypot(sx, sy))
+      return away < 12 && (oneWay ? turn : Math.abs(turn)) > 0.6
+    }),
+  )
+}
 
 // Today's bar is near Union Square.
 const DRIVES = [
@@ -196,13 +236,14 @@ const DRIVES = [
   { name: 'outside the view', moment: 0.65, target: spotAway(bar, 300), isInView: false },
 ]
 for (const { name, moment, target, isInView } of DRIVES) {
-  test(`the guess plays one ring, the taxi drives to the bar from ${name}, and then the score appears`, async ({ page }) => {
+  test(`the guess plays one ring, and the taxi takes the streets to the bar from ${name}`, async ({ page }) => {
     await openBar(page)
     const taxiSpot = await parkTaxi(page, moment)
     const spot = await aim(page, target)
     // Write down what the player sees in every frame.
     await page.evaluate(() => {
       const seen: object[] = []
+      const start = performance.now()
       Object.assign(window, { seen })
       const boxOf = (selector: string) => {
         const element = document.querySelector(selector)
@@ -215,7 +256,7 @@ for (const { name, moment, target, isInView } of DRIVES) {
         let score = points ? 1 : 0
         for (let element = points; element; element = element.parentElement ?? undefined) score *= Number(getComputedStyle(element).opacity)
         const [ring, ride, guess, bar] = ['[data-testid=ring]', '[data-testid=ride]', '[aria-label^="Your guess"]', '[aria-label*=" is here"]'].map(boxOf)
-        seen.push({ score, ring, ride, guess, bar, idle: document.querySelectorAll('[data-testid=taxi], [data-testid=boat]').length })
+        seen.push({ time: performance.now() - start, score, ring, ride, guess, bar, idle: document.querySelectorAll('[data-testid=taxi], [data-testid=boat]').length })
         requestAnimationFrame(write)
       }
       write()
@@ -224,8 +265,9 @@ for (const { name, moment, target, isInView } of DRIVES) {
     await page.waitForTimeout(4500)
 
     type Seen = (Point & { size: number; opacity: number }) | null
-    const seen = await page.evaluate(() => (window as unknown as { seen: { score: number; ring: Seen; ride: Seen; guess: Seen; bar: Seen; idle: number }[] }).seen)
-    expect(seen.filter(({ idle }) => idle > 0)).toEqual([])
+    const seen = await page.evaluate(() => (window as unknown as { seen: { time: number; score: number; ring: Seen; ride: Seen; guess: Seen; bar: Seen; idle: number }[] }).seen)
+    // The taxi never disappears: it's on its loop with the boat, or on its way to the bar.
+    expect(seen.filter(({ idle, ride }) => idle !== (ride ? 0 : 2))).toEqual([])
 
     // One ring: it shows up once and only grows.
     const ringFrames = seen.flatMap(({ ring }, frame) => (ring && ring.opacity > 0.02 ? [frame] : []))
@@ -235,30 +277,69 @@ for (const { name, moment, target, isInView } of DRIVES) {
     expect(sizes).toEqual(sizes.toSorted((a, b) => a - b))
     expect(sizes.at(-1)!).toBeGreaterThan(sizes[0] * 1.5)
 
-    // One drive, on the straight line from where the taxi was to the bar.
-    const driving = seen.flatMap((frame, i) => (frame.ride && frame.ride.opacity > 0.02 ? [{ ...frame, i, ride: frame.ride }] : []))
+    // The score comes with the line and doesn't wait for the taxi.
+    const locked = seen.find(({ ride }) => ride)!.time
+    const scored = seen.find(({ score }) => score > 0.02)!.time - locked
+    expect(scored).toBeGreaterThan(1000)
+    expect(scored).toBeLessThan(2000)
+    expect(seen.at(-1)!.score).toBe(1)
+
     const box = await mapBox(page)
     const camera = cameraFor([spot, bar], box)
-    const [from, to] = [await toPixel(page, taxiSpot, camera), await toPixel(page, bar, camera)]
-    expect(near(from, box, 0)).toBe(isInView)
-    const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-    // The map has come to rest once the guess is where it ends up.
-    const guessed = seen.at(-1)!.guess!
-    const moving = driving.filter(({ guess }) => guess && gap(guess, guessed) < 0.5)
-    expect(moving.length).toBeGreaterThan(5)
-    for (const { ride } of moving) expect(gap(from, ride) + gap(ride, to) - gap(from, to)).toBeLessThan(3)
-    // From outside the view, it comes in at the edge.
-    const first = moving[0].ride
-    if (isInView) expect(gap(first, from)).toBeLessThan(gap(from, to) / 4)
-    else expect(near(first, box, 20) && !near(first, box, -40)).toBe(true)
-    expect(gap(driving.at(-1)!.ride, to)).toBeLessThan(gap(first, to) / 8)
+    const start = await toPixel(page, taxiSpot, camera)
+    expect(near(start, box, 0)).toBe(isInView)
 
-    // The score waits for the taxi.
-    const firstScore = seen.findIndex(({ score }) => score > 0.02)
-    expect(firstScore).toBeGreaterThanOrEqual(driving.at(-1)!.i - 1)
-    expect(seen.at(-1)!.score).toBe(1)
+    // Where it is every tenth of a second.
+    const { seconds, places } = await page.getByTestId('ride').evaluate((element) => {
+      const [animation] = element.getAnimations()
+      const seconds = Number(animation.effect!.getTiming().duration) / 1000
+      const places = Array.from({ length: Math.floor(seconds * 10) }, (_, i) => {
+        animation.currentTime = i * 100
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2 }
+      })
+      animation.finish()
+      return { seconds, places }
+    })
+    if (isInView) expect(Math.hypot(places[0].x - start.x, places[0].y - start.y)).toBeLessThan(4)
+    // From outside the view, it comes in at the edge just as the map comes to rest.
+    else expect(near(places[8], box, 20) && !near(places[8], box, -20)).toBe(true)
+
+    // Every step follows a street in the right direction, except where it cuts a corner.
+    const spots = await Promise.all(places.map((place) => toSpot(page, place, camera)))
+    const steps = spots.slice(1).map((spot, i) => ({ from: spots[i], to: spot, meters: metersBetween(spots[i], spot) }))
+    const astray = steps.map(({ from, to }) => !followsStreet(from, to))
+    expect(astray.filter((isAstray, i) => isAstray && astray[i + 1])).toEqual([])
+    expect(astray.filter(Boolean).length).toBeLessThan(steps.length / 8)
+
+    // It's as fast as on its loop, 6.4 km in 47 seconds.
+    const speeds = steps.map(({ meters }) => meters * 10).toSorted((a, b) => a - b)
+    expect(speeds[speeds.length >> 1]).toBeGreaterThan(125)
+    expect(speeds[speeds.length >> 1]).toBeLessThan(145)
+    expect(speeds.at(-1)!).toBeLessThan(160)
+    expect(seconds).toBeGreaterThan(2)
+
+    // It stays parked next to the bar.
+    const parked = await toSpot(page, middle(await boxOf(page, 'ride')), camera)
+    expect(metersBetween(parked, bar)).toBeLessThan(40)
+    await page.waitForTimeout(300)
+    // Its yellow is on the screen, so the bar's dot doesn't cover it.
+    const [pixels] = await readPixels(page, [middle(await boxOf(page, 'ride'))], 9, 9)
+    expect(pixels.filter(([red, green, blue]) => red > 0xf0 && green > 0xb0 && green < 0xd8 && blue < 0x60).length).toBeGreaterThan(20)
+    // Tapping the dot still works.
+    await expect(page.getByRole('link', { name: `${bar.name} is here` })).toBeVisible()
+    await page.getByRole('link', { name: `${bar.name} is here` }).click({ trial: true })
   })
 }
+
+test('without the street list, the round still ends with the score', async ({ page }) => {
+  await page.route('**/data/streets.json', (route) => route.abort())
+  await openBar(page)
+  await aim(page, spotAway(bar, 1000))
+  await submit(page)
+  await expect(page.getByRole('status')).toContainText('points')
+  await expect(page.getByTestId('ride')).toHaveCount(0)
+})
 
 test('a refresh shows the finished round without playing it again', async ({ page }) => {
   await openBar(page)

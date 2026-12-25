@@ -14,7 +14,7 @@ const STREET = '#ffffff'
 const SHADE = '#dcd2f3'
 
 /** Below this zoom the map only names neighborhoods. From here on it names streets. */
-export const CLOSE = 13.5
+const CLOSE = 13.5
 
 /** Gramercy is a little west of its middle and the East Village a little southeast, to stay clear of the taxi on 2nd Ave. */
 const NEIGHBORHOODS: Record<string, Spot> = {

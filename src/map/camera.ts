@@ -49,6 +49,13 @@ export function keepInside(camera: Camera, size: Size): Camera {
   }
 }
 
+/** Whether a spot is on the screen. */
+export function isInView(spot: Spot, { center, zoom }: Camera, { width, height }: Size): boolean {
+  const [point, middle] = [toScreen(spot), toScreen(center)]
+  const scale = 2 ** zoom
+  return Math.abs(point.x - middle.x) * scale <= width / 2 && Math.abs(point.y - middle.y) * scale <= height / 2
+}
+
 function fit(spots: Spot[], size: Size, padding: number, maxZoom: number): Camera {
   const points = spots.map(toScreen)
   const [left, right] = range(points.map((p) => p.x))
