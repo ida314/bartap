@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { cameraFor } from '../src/map/camera.ts'
-import { aim, barOn, expect, lockIn, mapBox, mapIsStill, openBar, pin, readPixels, spotAway, submit, test, toPixel, TODAY } from './helpers.ts'
+import { aim, barOn, expect, lockIn, mapBox, mapIsStill, openBar, pin, readPixels, spotAway, submit, test, toPixel, toSpot, TODAY } from './helpers.ts'
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } })
 
@@ -29,6 +29,7 @@ interface Point {
   x: number
   y: number
 }
+const middle = ({ x, y, width, height }: Box): Point => ({ x: x + width / 2, y: y + height / 2 })
 const boxOf = async (page: Page, id: string) => (await page.getByTestId(id).boundingBox())!
 
 /** Where something is at evenly spaced moments of one trip. */
@@ -47,6 +48,18 @@ function trip(page: Page, id: string, moments: number): Promise<Point[]> {
     animation.currentTime = start + length / 2
     return places
   }, moments)
+}
+
+/** Stops the taxi at a moment of its trip, from 0 to 1, and returns the spot it's on. */
+async function parkTaxi(page: Page, moment: number) {
+  await taxi(page).evaluate((element, moment) => {
+    const [animation] = element.getAnimations()
+    const { duration, delay = 0 } = animation.effect!.getTiming()
+    animation.pause()
+    animation.currentTime = Number(duration) * (1 + moment) + delay
+  }, moment)
+  const { width, height } = await mapBox(page)
+  return toSpot(page, middle(await boxOf(page, 'taxi')), cameraFor([], { width, height }))
 }
 
 /** The places where two pictures of the screen differ. */
@@ -157,7 +170,7 @@ for (const phone of [390, 360]) {
 
 test('they are gone while a pin is down or the map is close', async ({ page }) => {
   await openBar(page)
-  await expect(taxi(page)).toHaveCount(1)
+  const parked = await parkTaxi(page, 0.6)
   await aim(page, spotAway(bar, 1000))
   await expect(taxi(page)).toHaveCount(0)
   await expect(boat(page)).toHaveCount(0)
@@ -170,60 +183,82 @@ test('they are gone while a pin is down or the map is close', async ({ page }) =
   await page.getByRole('button', { name: 'Show the neighborhood' }).tap()
   await expect(taxi(page)).toHaveCount(1)
   await expect(boat(page)).toHaveCount(1)
+  // The taxi goes on from where it was.
+  await mapIsStill(page)
+  const { width, height } = await mapBox(page)
+  const [now, before] = [middle(await boxOf(page, 'taxi')), await toPixel(page, parked, cameraFor([], { width, height }))]
+  expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(40)
 })
 
-test('the guess plays one ring, the taxi drives to the bar, and then the score appears', async ({ page }) => {
-  await openBar(page)
-  await aim(page, spotAway(bar, 1000))
-  // Write down what the player sees in every frame.
-  await page.evaluate(() => {
-    const seen: object[] = []
-    Object.assign(window, { seen })
-    const boxOf = (selector: string) => {
-      const element = document.querySelector(selector)
-      if (!element) return null
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return { x: x + width / 2, y: y + height / 2, size: width, opacity: Number(getComputedStyle(element).opacity) }
-    }
-    const write = () => {
-      const points = [...document.querySelectorAll('[role=status] *')].find((element) => /^\d+ points$/.test(element.textContent!))
-      let score = points ? 1 : 0
-      for (let element = points; element; element = element.parentElement ?? undefined) score *= Number(getComputedStyle(element).opacity)
-      const [ring, ride, guess, bar] = ['[data-testid=ring]', '[data-testid=ride]', '[aria-label^="Your guess"]', '[aria-label*=" is here"]'].map(boxOf)
-      seen.push({ score, ring, ride, guess, bar, idle: document.querySelectorAll('[data-testid=taxi], [data-testid=boat]').length })
-      requestAnimationFrame(write)
-    }
-    write()
+// Today's bar is near Union Square.
+const DRIVES = [
+  { name: '2nd Ave', moment: 0.3, target: { lat: 40.7275, lon: -73.979 }, isInView: true },
+  { name: 'outside the view', moment: 0.65, target: spotAway(bar, 300), isInView: false },
+]
+for (const { name, moment, target, isInView } of DRIVES) {
+  test(`the guess plays one ring, the taxi drives to the bar from ${name}, and then the score appears`, async ({ page }) => {
+    await openBar(page)
+    const taxiSpot = await parkTaxi(page, moment)
+    const spot = await aim(page, target)
+    // Write down what the player sees in every frame.
+    await page.evaluate(() => {
+      const seen: object[] = []
+      Object.assign(window, { seen })
+      const boxOf = (selector: string) => {
+        const element = document.querySelector(selector)
+        if (!element) return null
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2, size: width, opacity: Number(getComputedStyle(element).opacity) }
+      }
+      const write = () => {
+        const points = [...document.querySelectorAll('[role=status] *')].find((element) => /^\d+ points$/.test(element.textContent!))
+        let score = points ? 1 : 0
+        for (let element = points; element; element = element.parentElement ?? undefined) score *= Number(getComputedStyle(element).opacity)
+        const [ring, ride, guess, bar] = ['[data-testid=ring]', '[data-testid=ride]', '[aria-label^="Your guess"]', '[aria-label*=" is here"]'].map(boxOf)
+        seen.push({ score, ring, ride, guess, bar, idle: document.querySelectorAll('[data-testid=taxi], [data-testid=boat]').length })
+        requestAnimationFrame(write)
+      }
+      write()
+    })
+    await lockIn(page).tap()
+    await page.waitForTimeout(4500)
+
+    type Seen = (Point & { size: number; opacity: number }) | null
+    const seen = await page.evaluate(() => (window as unknown as { seen: { score: number; ring: Seen; ride: Seen; guess: Seen; bar: Seen; idle: number }[] }).seen)
+    expect(seen.filter(({ idle }) => idle > 0)).toEqual([])
+
+    // One ring: it shows up once and only grows.
+    const ringFrames = seen.flatMap(({ ring }, frame) => (ring && ring.opacity > 0.02 ? [frame] : []))
+    expect(ringFrames.length).toBeGreaterThan(3)
+    expect(ringFrames.at(-1)! - ringFrames[0]).toBe(ringFrames.length - 1)
+    const sizes = ringFrames.map((frame) => Math.round(seen[frame].ring!.size))
+    expect(sizes).toEqual(sizes.toSorted((a, b) => a - b))
+    expect(sizes.at(-1)!).toBeGreaterThan(sizes[0] * 1.5)
+
+    // One drive, on the straight line from where the taxi was to the bar.
+    const driving = seen.flatMap((frame, i) => (frame.ride && frame.ride.opacity > 0.02 ? [{ ...frame, i, ride: frame.ride }] : []))
+    const box = await mapBox(page)
+    const camera = cameraFor([spot, bar], box)
+    const [from, to] = [await toPixel(page, taxiSpot, camera), await toPixel(page, bar, camera)]
+    expect(near(from, box, 0)).toBe(isInView)
+    const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+    // The map has come to rest once the guess is where it ends up.
+    const guessed = seen.at(-1)!.guess!
+    const moving = driving.filter(({ guess }) => guess && gap(guess, guessed) < 0.5)
+    expect(moving.length).toBeGreaterThan(5)
+    for (const { ride } of moving) expect(gap(from, ride) + gap(ride, to) - gap(from, to)).toBeLessThan(3)
+    // From outside the view, it comes in at the edge.
+    const first = moving[0].ride
+    if (isInView) expect(gap(first, from)).toBeLessThan(gap(from, to) / 4)
+    else expect(near(first, box, 20) && !near(first, box, -40)).toBe(true)
+    expect(gap(driving.at(-1)!.ride, to)).toBeLessThan(gap(first, to) / 8)
+
+    // The score waits for the taxi.
+    const firstScore = seen.findIndex(({ score }) => score > 0.02)
+    expect(firstScore).toBeGreaterThanOrEqual(driving.at(-1)!.i - 1)
+    expect(seen.at(-1)!.score).toBe(1)
   })
-  await lockIn(page).tap()
-  await page.waitForTimeout(4500)
-
-  type Seen = (Point & { size: number; opacity: number }) | null
-  const seen = await page.evaluate(() => (window as unknown as { seen: { score: number; ring: Seen; ride: Seen; guess: Seen; bar: Seen; idle: number }[] }).seen)
-  expect(seen.filter(({ idle }) => idle > 0)).toEqual([])
-
-  // One ring: it shows up once and only grows.
-  const ringFrames = seen.flatMap(({ ring }, frame) => (ring && ring.opacity > 0.02 ? [frame] : []))
-  expect(ringFrames.length).toBeGreaterThan(3)
-  expect(ringFrames.at(-1)! - ringFrames[0]).toBe(ringFrames.length - 1)
-  const sizes = ringFrames.map((frame) => Math.round(seen[frame].ring!.size))
-  expect(sizes).toEqual(sizes.toSorted((a, b) => a - b))
-  expect(sizes.at(-1)!).toBeGreaterThan(sizes[0] * 1.5)
-
-  // One drive, from the guess to the bar, on the straight line between them.
-  const driving = seen.flatMap((frame, i) => (frame.ride && frame.ride.opacity > 0.02 ? [{ ...frame, i, ride: frame.ride }] : []))
-  expect(driving.length).toBeGreaterThan(5)
-  const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-  const { guess: from, bar: to } = seen.at(-1)! as { guess: Point; bar: Point }
-  expect(gap(driving[0].ride, from)).toBeLessThan(gap(from, to) / 4)
-  expect(gap(driving.at(-1)!.ride, to)).toBeLessThan(gap(from, to) / 8)
-  for (const { ride } of driving) expect(gap(from, ride) + gap(ride, to) - gap(from, to)).toBeLessThan(2)
-
-  // The score waits for the taxi.
-  const firstScore = seen.findIndex(({ score }) => score > 0.02)
-  expect(firstScore).toBeGreaterThanOrEqual(driving.at(-1)!.i - 1)
-  expect(seen.at(-1)!.score).toBe(1)
-})
+}
 
 test('a refresh shows the finished round without playing it again', async ({ page }) => {
   await openBar(page)

@@ -149,11 +149,11 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 | The player taps the map | The map zooms in, then the pin lands. |
 | The neighborhood hint is used | The map zooms out. |
 | The guess is locked in | The map moves to fit the guess and the real bar, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
-| The round ends | The dotted line fades in, and the taxi drives along it from the guess to the real bar. Then the score appears. |
+| The round ends | The dotted line fades in, and the taxi drives straight to the real bar from where it was when the pin went down. If that's outside the view, it comes in at the edge. Then the score appears. |
 | A zone answer is right | A dot lands on the place with a single ring. |
 | The start screen is open | One shape slowly changes through the five temperature shapes. |
 
-No more than two things ever move on their own, and nothing loops near the pin or over text. That's why the taxi and the boat are gone while a pin is down, once the guess is locked in, and from zoom 13.5, where street names appear. "Gramercy" and "East Village" sit a little to the side of 2nd Ave for the same reason. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
+No more than two things ever move on their own, and nothing loops near the pin or over text. That's why the taxi and the boat are gone while a pin is down, once the guess is locked in, and from zoom 13.5, where street names appear. The taxi stands still while it's gone. "Gramercy" and "East Village" sit a little to the side of 2nd Ave for the same reason. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
 
 ### Type and color
 

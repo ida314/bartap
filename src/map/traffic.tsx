@@ -1,7 +1,8 @@
-import { type CSSProperties, type ReactNode, use, useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { type CSSProperties, type ReactNode, type Ref, use, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { Spot } from '../game/score.ts'
 import { prefersReducedMotion } from '../reducedMotion.ts'
+import { type Point, spotAlong } from './route.ts'
 import { MapContext } from './context.ts'
 import { CLOSE } from './style.ts'
 
@@ -34,10 +35,25 @@ const BOAT_ROUTE: Spot[] = [
   { lat: 40.704, lon: -74.026 },
 ]
 
+const TAXI_SECONDS = 48
+/** How far along its route the taxi is when the map opens. */
+const TAXI_HEAD_START = 7
+
+interface TrafficProps {
+  /** Whether the taxi and the boat are out. */
+  isOut: boolean
+  /** Where the taxi goes at the end of the round, from wherever it was last. */
+  taxiTo: Spot | null
+}
+
 /** The taxi and the boat, which move on their own in the full view. They would cover street names on a closer map. */
-export function Traffic() {
+export function Traffic({ isOut, taxiTo }: TrafficProps) {
   const isFullView = useIsFullView()
-  if (!isFullView || prefersReducedMotion()) return null
+  // How long the taxi has been driving. It stands still while it's gone.
+  const [taxiTime, setTaxiTime] = useState(0)
+  if (prefersReducedMotion()) return null
+  if (taxiTo) return <RideToBar from={spotAlong(TAXI_ROUTE, (taxiTime / 1000 + TAXI_HEAD_START) / TAXI_SECONDS)} to={taxiTo} />
+  if (!isOut || !isFullView) return null
   return (
     <>
       {/* Both are already on their way when the map opens. */}
@@ -47,18 +63,36 @@ export function Traffic() {
           <rect x="4" y="2.2" width="6" height="3.6" rx="1" fill="#2f5bff" />
         </svg>
       </Vehicle>
-      <Vehicle id="taxi" route={TAXI_ROUTE} className="animate-drive" style={{ animationDuration: '48s', animationDelay: '-7s' }}>
-        <Taxi />
-      </Vehicle>
+      <CruisingTaxi startTime={taxiTime} onLeave={setTaxiTime} />
     </>
   )
 }
 
-/** The taxi's one trip from the guess to the bar, at the end of the round. */
-export function RideToBar({ from, to }: { from: Spot; to: Spot }) {
-  if (prefersReducedMotion()) return null
+/** The taxi on its usual route. It says how long it has driven when it leaves the screen, and goes on from there. */
+function CruisingTaxi({ startTime, onLeave }: { startTime: number; onLeave: (time: number) => void }) {
+  const taxi = useRef<HTMLDivElement>(null)
+  const [firstTime] = useState(startTime)
+
+  // A layout effect, because the animation is gone once the taxi has left the page.
+  useLayoutEffect(() => {
+    const [animation] = taxi.current!.getAnimations()
+    animation.currentTime = firstTime
+    return () => onLeave(Number(animation.currentTime))
+  }, [firstTime, onLeave])
+
+  const style = { animationDuration: `${TAXI_SECONDS}s`, animationDelay: `-${TAXI_HEAD_START}s` }
   return (
-    <Vehicle id="ride" route={[from, to]} className="animate-ride animate-delay-1150">
+    <Vehicle ref={taxi} id="taxi" route={TAXI_ROUTE} className="animate-drive" style={style}>
+      <Taxi />
+    </Vehicle>
+  )
+}
+
+/** The taxi's trip to the bar, at the end of the round. It waits for the map to come to rest. */
+function RideToBar({ from, to }: { from: Spot; to: Spot }) {
+  const [route] = useState([from, to])
+  return (
+    <Vehicle id="ride" route={route} startsInView className="animate-ride">
       <Taxi />
     </Vehicle>
   )
@@ -75,26 +109,31 @@ function Taxi() {
 
 interface VehicleProps {
   id: string
+  ref?: Ref<HTMLDivElement>
   route: Spot[]
+  /** Starts at the edge of the screen if the route starts further out. */
+  startsInView?: boolean
   className: string
   style?: CSSProperties
   children: ReactNode
 }
 
 /** Something that moves along a route, which follows the map. Taps go through it. */
-function Vehicle({ id, route, className, style, children }: VehicleProps) {
+function Vehicle({ ref, id, route, startsInView = false, className, style, children }: VehicleProps) {
   const map = use(MapContext)!
   const vehicle = useRef<HTMLDivElement>(null)
+  useImperativeHandle(ref, () => vehicle.current!)
 
   useEffect(() => {
     function draw() {
-      const points = route.map(({ lat, lon }) => map.project([lon, lat])).map(({ x, y }) => `${x} ${y}`)
-      vehicle.current!.style.offsetPath = `path('M${points.join('L')}')`
+      const points: Point[] = route.map(({ lat, lon }) => map.project([lon, lat]))
+      if (startsInView) points[0] = enterAt(points[0], points[1], map.getContainer())
+      vehicle.current!.style.offsetPath = `path('M${points.map(({ x, y }) => `${x} ${y}`).join('L')}')`
     }
     draw()
     const move = map.on('move', draw)
     return () => move.unsubscribe()
-  }, [map, route])
+  }, [map, route, startsInView])
 
   return createPortal(
     <div ref={vehicle} aria-hidden data-testid={id} className={`pointer-events-none absolute top-0 left-0 ${className}`} style={style}>
@@ -102,6 +141,15 @@ function Vehicle({ id, route, className, style, children }: VehicleProps) {
     </div>,
     map.getCanvasContainer(),
   )
+}
+
+/** Where the line from a point to a target on the screen comes into view, or the point itself if it's in view already. */
+function enterAt(from: Point, target: Point, { clientWidth, clientHeight }: HTMLElement): Point {
+  // How much of the way is outside the edges, in each direction.
+  const outside = (start: number, end: number, size: number) =>
+    start < 0 ? start / (start - end) : start > size ? (start - size) / (start - end) : 0
+  const skipped = Math.max(outside(from.x, target.x, clientWidth), outside(from.y, target.y, clientHeight))
+  return { x: from.x + (target.x - from.x) * skipped, y: from.y + (target.y - from.y) * skipped }
 }
 
 /** Whether the map is far enough out to name only neighborhoods. */

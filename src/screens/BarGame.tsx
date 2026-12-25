@@ -4,7 +4,6 @@ import { dayScore, distanceInMeters, HINT_COST, inMetersAndFeet, type Spot, type
 import { CityMap, type CityMapControls, DottedLine, Shade } from '../map/CityMap.tsx'
 import { BarMarker, GuessMarker, Pin } from '../map/markers.tsx'
 import { LOOKS, NO_GUESS_YET } from '../map/shapes.ts'
-import { RideToBar } from '../map/traffic.tsx'
 import { Loading } from './Loading.tsx'
 import { useRecord } from './useRecord.ts'
 
@@ -76,12 +75,11 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
       </header>
 
       <div className="bg-water min-h-0 flex-1">
-        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim} hasTraffic={!pin && !guess}>
+        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim} hasTraffic={!pin && !guess} taxiTo={guess && isNew ? bar : null}>
           {usedHint && <Shade outline={neighborhood.outline} />}
           {guess && temperature && (
             <>
               <DottedLine from={guess} to={bar} isNew={isNew} />
-              {isNew && <RideToBar from={guess} to={bar} />}
               <GuessMarker at={guess} temperature={temperature} isNew={isNew} />
               <BarMarker bar={bar} isNew={isNew} />
             </>
@@ -167,7 +165,7 @@ function Result({ meters, score, isNew }: { meters: number | null; score: number
     </>
   )
   return (
-    <div className={isNew ? 'animate-show animate-delay-2350' : ''}>
+    <div className={isNew ? 'animate-show animate-delay-2550' : ''}>
       <Message title={`${score} points`} line={line} />
     </div>
   )

@@ -128,7 +128,7 @@ export async function toPixel(page: Page, spot: Spot, { center, zoom }: Camera) 
   }
 }
 
-async function toSpot(page: Page, pixel: { x: number; y: number }, { center, zoom }: Camera): Promise<Spot> {
+export async function toSpot(page: Page, pixel: { x: number; y: number }, { center, zoom }: Camera): Promise<Spot> {
   const box = await mapBox(page)
   const [dx, dy] = [pixel.x - box.x - box.width / 2, pixel.y - box.y - box.height / 2]
   const middle = world(center)

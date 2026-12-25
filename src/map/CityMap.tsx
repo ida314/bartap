@@ -28,11 +28,13 @@ interface CityMapProps {
   onTap: (spot: Spot) => void
   /** Whether the taxi and the boat are out. */
   hasTraffic: boolean
+  /** Sends the taxi here once, from wherever it was last. */
+  taxiTo: Spot | null
   /** Markers and shading. */
   children?: ReactNode
 }
 
-export function CityMap({ ref, start, onTap, hasTraffic, children }: CityMapProps) {
+export function CityMap({ ref, start, onTap, hasTraffic, taxiTo, children }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const shown = useRef(start)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
@@ -91,8 +93,9 @@ export function CityMap({ ref, start, onTap, hasTraffic, children }: CityMapProp
   return (
     <div ref={container} className="h-full" aria-busy={busy}>
       <MapContext value={map}>
-        {isDrawn && hasTraffic && <Traffic />}
         {map && children}
+        {/* After the line, so the taxi drives on top of it. */}
+        {isDrawn && <Traffic isOut={hasTraffic} taxiTo={taxiTo} />}
       </MapContext>
     </div>
   )
