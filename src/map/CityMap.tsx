@@ -1,17 +1,18 @@
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { createContext, type ReactNode, type Ref, use, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
+import { type ReactNode, type Ref, use, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Neighborhood } from '../game/day.ts'
 import type { Spot } from '../game/score.ts'
+import { prefersReducedMotion } from '../reducedMotion.ts'
 import { isInPlayArea } from './area.ts'
 import { AIM_ZOOM, BEARING, type Camera, cameraFor, keepInside } from './camera.ts'
+import { MapContext } from './context.ts'
 import { cityStyle, pierColor } from './style.ts'
+import { Traffic } from './traffic.tsx'
 
 maplibregl.setWorkerUrl(workerUrl)
-
-const MapContext = createContext<maplibregl.Map | null>(null)
 
 export interface CityMapControls {
   /** Moves the camera to fit these spots, or the whole play area if there are none. */
@@ -25,15 +26,18 @@ interface CityMapProps {
   /** What the camera shows at first. */
   start: Spot[]
   onTap: (spot: Spot) => void
+  /** Whether the taxi and the boat are out. */
+  hasTraffic: boolean
   /** Markers and shading. */
   children?: ReactNode
 }
 
-export function CityMap({ ref, start, onTap, children }: CityMapProps) {
+export function CityMap({ ref, start, onTap, hasTraffic, children }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const shown = useRef(start)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [busy, setBusy] = useState(true)
+  const [isDrawn, setIsDrawn] = useState(false)
   const handleTap = useEffectEvent(onTap)
 
   useEffect(() => {
@@ -49,14 +53,17 @@ export function CityMap({ ref, start, onTap, children }: CityMapProps) {
       touchPitch: false,
       doubleClickZoom: false,
       // How long names take to fade in.
-      fadeDuration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+      fadeDuration: prefersReducedMotion() ? 0 : 300,
       attributionControl: { compact: false },
       locale: { 'Map.Title': 'Map of lower Manhattan' },
     })
     map.touchZoomRotate.disableRotation()
     map.keyboard.disableRotation()
     map.on('movestart', () => setBusy(true))
-    map.on('idle', () => setBusy(false))
+    map.on('idle', () => {
+      setBusy(false)
+      setIsDrawn(true)
+    })
     map.on('resize', () => map.jumpTo(toMapLibre(cameraFor(shown.current, size()))))
     map.on('click', ({ lngLat, originalEvent }) => {
       const spot = { lat: lngLat.lat, lon: lngLat.lng }
@@ -83,7 +90,10 @@ export function CityMap({ ref, start, onTap, children }: CityMapProps) {
 
   return (
     <div ref={container} className="h-full" aria-busy={busy}>
-      <MapContext value={map}>{map && children}</MapContext>
+      <MapContext value={map}>
+        {isDrawn && hasTraffic && <Traffic />}
+        {map && children}
+      </MapContext>
     </div>
   )
 }

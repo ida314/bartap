@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dateKey } from '../game/day.ts'
 import { LOOKS } from '../map/shapes.ts'
+import { prefersReducedMotion } from '../reducedMotion.ts'
 import { useRecord } from './useRecord.ts'
 
 export function Start() {
   const today = useToday()
-  const { color, outline } = LOOKS.hot
   return (
     <main className="mx-auto flex h-dvh max-w-[560px] flex-col bg-white">
       <header className="px-5 py-[18px]">
@@ -13,11 +13,30 @@ export function Start() {
         <p className="text-soft">{longDate(today)}</p>
       </header>
       <div className="bg-water grid min-h-0 flex-1 place-items-center">
-        <div aria-hidden className="size-48" style={{ background: color, clipPath: outline }} />
+        <ChangingShape />
       </div>
       <BarCard key={today} today={today} />
     </main>
   )
+}
+
+/** From hot up to on fire, down to freezing and back. */
+const TOUR = (['hot', 'on fire', 'hot', 'warm', 'cold', 'freezing', 'cold', 'warm', 'hot'] as const).map((temperature) => LOOKS[temperature])
+const MS_PER_CHANGE = 2500
+
+/** Slowly turns into each of the five temperature shapes. */
+function ChangingShape() {
+  const shape = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return
+    const looks = TOUR.map(({ color, outline }) => ({ backgroundColor: color, clipPath: outline, easing: 'ease-in-out' }))
+    const animation = shape.current!.animate(looks, { duration: (TOUR.length - 1) * MS_PER_CHANGE, iterations: Infinity })
+    return () => animation.cancel()
+  }, [])
+
+  const { color, outline } = LOOKS.hot
+  return <div ref={shape} aria-hidden data-testid="start-shape" className="size-48" style={{ backgroundColor: color, clipPath: outline }} />
 }
 
 function BarCard({ today }: { today: string }) {

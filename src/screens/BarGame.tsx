@@ -4,6 +4,7 @@ import { dayScore, distanceInMeters, HINT_COST, inMetersAndFeet, type Spot, type
 import { CityMap, type CityMapControls, DottedLine, Shade } from '../map/CityMap.tsx'
 import { BarMarker, GuessMarker, Pin } from '../map/markers.tsx'
 import { LOOKS, NO_GUESS_YET } from '../map/shapes.ts'
+import { RideToBar } from '../map/traffic.tsx'
 import { Loading } from './Loading.tsx'
 import { useRecord } from './useRecord.ts'
 
@@ -75,11 +76,12 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
       </header>
 
       <div className="bg-water min-h-0 flex-1">
-        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim}>
+        <CityMap ref={map} start={guess ? [guess, bar] : []} onTap={aim} hasTraffic={!pin && !guess}>
           {usedHint && <Shade outline={neighborhood.outline} />}
           {guess && temperature && (
             <>
               <DottedLine from={guess} to={bar} isNew={isNew} />
+              {isNew && <RideToBar from={guess} to={bar} />}
               <GuessMarker at={guess} temperature={temperature} isNew={isNew} />
               <BarMarker bar={bar} isNew={isNew} />
             </>
@@ -95,7 +97,7 @@ function Round({ bar, neighborhood, today }: Target & { today: string }) {
         <div className="flex h-16 items-center gap-4">
           <PanelShape temperature={temperature} />
           <div role="status">
-            {pin ? <Message title="Right here?" line="Tap again to move the pin." /> : <Result meters={meters} score={score} />}
+            {pin ? <Message title="Right here?" line="Tap again to move the pin." /> : <Result meters={meters} score={score} isNew={isNew} />}
           </div>
         </div>
         <div className="mt-6 h-14">
@@ -155,8 +157,8 @@ function Hint({ where, isUsed, onTake }: { where: string; isUsed: boolean; onTak
   )
 }
 
-/** What the panel says while no pin is down. */
-function Result({ meters, score }: { meters: number | null; score: number | null }) {
+/** What the panel says while no pin is down. A new score waits until the taxi has reached the bar. */
+function Result({ meters, score, isNew }: { meters: number | null; score: number | null; isNew: boolean }) {
   if (meters === null) return <Message title="Where is it?" line="Tap the map to zoom in and aim." />
 
   const line = (
@@ -164,7 +166,11 @@ function Result({ meters, score }: { meters: number | null; score: number | null
       {LOOKS[temperatureFor(meters)].word}, <span className="whitespace-nowrap">{inMetersAndFeet(meters)} away.</span>
     </>
   )
-  return <Message title={`${score} points`} line={line} />
+  return (
+    <div className={isNew ? 'animate-show animate-delay-2350' : ''}>
+      <Message title={`${score} points`} line={line} />
+    </div>
+  )
 }
 
 function Message({ title, line }: { title: string; line: ReactNode }) {

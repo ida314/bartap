@@ -1,5 +1,6 @@
 import type { Bar } from '../game/day.ts'
 import type { Spot, Temperature } from '../game/score.ts'
+import { prefersReducedMotion } from '../reducedMotion.ts'
 import { Marker } from './CityMap.tsx'
 import { LOOKS } from './shapes.ts'
 
@@ -15,11 +16,24 @@ export function GuessMarker({ at, temperature, isNew }: GuessMarkerProps) {
   const { word, color, outline } = LOOKS[temperature]
   return (
     <Marker at={at}>
+      {isNew && !prefersReducedMotion() && <Ring color={color} />}
       <div role="img" aria-label={`Your guess: ${word}`} className={`relative size-9 ${isNew ? 'animate-pop animate-delay-780' : ''}`}>
         <div className="absolute inset-0 bg-white" style={{ clipPath: outline }} />
         <div data-testid="fill" className="absolute inset-[3.5px]" style={{ backgroundColor: color, clipPath: outline }} />
       </div>
     </Marker>
+  )
+}
+
+/** Spreads out from the guess once, as it lands. */
+function Ring({ color }: { color: string }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="ring"
+      className="animate-ring animate-delay-780 absolute inset-0 rounded-full border-3 opacity-0"
+      style={{ borderColor: color }}
+    />
   )
 }
 

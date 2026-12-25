@@ -145,7 +145,7 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 
 | When | What moves |
 |---|---|
-| Nobody is touching the screen | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson. Nothing else. |
+| The full map is open and no pin is down | One taxi drives down 2nd Ave, across Houston St and up 6th Ave, and one boat goes down the Hudson. Nothing else. |
 | The player taps the map | The map zooms in, then the pin lands. |
 | The neighborhood hint is used | The map zooms out. |
 | The guess is locked in | The map moves to fit the guess and the real bar, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
@@ -153,7 +153,7 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 | A zone answer is right | A dot lands on the place with a single ring. |
 | The start screen is open | One shape slowly changes through the five temperature shapes. |
 
-No more than two things ever move on their own, and nothing loops near the pin or over text. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
+No more than two things ever move on their own, and nothing loops near the pin or over text. That's why the taxi and the boat are gone while a pin is down, once the guess is locked in, and from zoom 13.5, where street names appear. "Gramercy" and "East Village" sit a little to the side of 2nd Ave for the same reason. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
 
 ### Type and color
 
@@ -270,7 +270,7 @@ The bar game went live on December 23, 2026, before step 2 was finished. `npm ru
 - Refreshing before the guess is locked in keeps a hint that was used. Refreshing afterwards shows the result.
 - The scoring tests pass: 0 m gives 1000, 80 m gives 852, 400 m gives 449 and 1 km gives 135. With the hint, 1000 becomes 700.
 - No bar or restaurant name can be read on the map at any zoom.
-- With nobody touching the screen, only the taxi and the boat move.
+- With nobody touching the map, only the taxi and the boat move, and only in the full view.
 
 **Zone game**
 

@@ -14,13 +14,14 @@ const STREET = '#ffffff'
 const SHADE = '#dcd2f3'
 
 /** Below this zoom the map only names neighborhoods. From here on it names streets. */
-const CLOSE = 13.5
+export const CLOSE = 13.5
 
+/** Gramercy is a little west of its middle and the East Village a little southeast, to stay clear of the taxi on 2nd Ave. */
 const NEIGHBORHOODS: Record<string, Spot> = {
   Chelsea: { lat: 40.7472, lon: -73.9992 },
-  Gramercy: { lat: 40.7361, lon: -73.983 },
+  Gramercy: { lat: 40.7381, lon: -73.9877 },
   'West Village': { lat: 40.7352, lon: -74.0069 },
-  'East Village': { lat: 40.7267, lon: -73.9853 },
+  'East Village': { lat: 40.7245, lon: -73.9831 },
   SoHo: { lat: 40.7233, lon: -74.0026 },
   'Lower East Side': { lat: 40.7185, lon: -73.9842 },
   Chinatown: { lat: 40.7138, lon: -73.9958 },
