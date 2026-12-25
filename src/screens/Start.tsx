@@ -22,15 +22,15 @@ export function Start() {
 
 /** From hot up to on fire, down to freezing and back. */
 const TOUR = (['hot', 'on fire', 'hot', 'warm', 'cold', 'freezing', 'cold', 'warm', 'hot'] as const).map((temperature) => LOOKS[temperature])
-const MS_PER_CHANGE = 2500
+const MS_PER_CHANGE = 5000
 
-/** Slowly turns into each of the five temperature shapes. */
+/** Slowly turns into each of the five temperature shapes. It never rests on one, so they blend into each other. */
 function ChangingShape() {
   const shape = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (prefersReducedMotion()) return
-    const looks = TOUR.map(({ color, outline }) => ({ backgroundColor: color, clipPath: outline, easing: 'ease-in-out' }))
+    const looks = TOUR.map(({ color, outline }) => ({ backgroundColor: color, clipPath: outline }))
     const animation = shape.current!.animate(looks, { duration: (TOUR.length - 1) * MS_PER_CHANGE, iterations: Infinity })
     return () => animation.cancel()
   }, [])

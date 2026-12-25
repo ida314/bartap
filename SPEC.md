@@ -151,14 +151,14 @@ The look follows board D, "Living map + shapes", on the [design board](https://c
 | The guess is locked in | The map moves to fit the guess and the real bar, the pin turns into its temperature shape with a single ring, and the large shape in the panel changes to match. |
 | The round ends | The dotted line fades in, and then the score appears. Meanwhile the taxi leaves its loop and takes the streets to the real bar, where it stays parked until the map is closed. |
 | A zone answer is right | A dot lands on the place with a single ring. |
-| The start screen is open | One shape slowly changes through the five temperature shapes. |
+| The start screen is open | One shape slowly changes through the five temperature shapes, 5 seconds from one to the next. It never rests, so they blend into each other. |
 
 No more than two things ever move on their own, and nothing loops over text in the full view. That's why "Gramercy" and "East Village" sit a little to the side of 2nd Ave. On a closer map, the taxi can pass over street names and under the pin. Animations stop when the tab is hidden. If the device asks for reduced motion, nothing animates and the game still works.
 
 ### The taxi's way to the bar
 
 - It sets off from wherever it is when the guess is locked in, without turning around, and takes the shortest way that respects one-way streets. Turn bans are left out. The search is A*, over the streets in `streets.json`.
-- It always drives 135 m a second, so a typical trip of 1.8 km takes 13 seconds. The score doesn't wait for it.
+- It drives 135 m a second on its loop and twice as fast on its way to the bar, so a typical trip of 1.8 km takes about 7 seconds. The score doesn't wait for it.
 - If it starts outside the final view, that part of the trip is left out and it drives in from the edge.
 - It stops on the street closest to the bar. If the streets didn't load, there is no trip.
 

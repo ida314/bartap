@@ -32,8 +32,10 @@ const BOAT_ROUTE: Spot[] = [
   { lat: 40.704, lon: -74.026 },
 ]
 
-/** How many meters the taxi drives in a second, before and after the guess. */
+/** How many meters the taxi drives in a second on its loop. */
 const TAXI_SPEED = 135
+/** On its way to the bar, it's in a hurry. */
+const RIDE_SPEED = 2 * TAXI_SPEED
 const LOOP_SECONDS = lengthOf(TAXI_ROUTE) / TAXI_SPEED
 /** How long the taxi has been on its way when the map opens. */
 const HEAD_START_SECONDS = 7
@@ -108,7 +110,7 @@ function RideToBar({ streets, loopingTaxi, to, view }: Ride & { streets: Street[
   if (!route) return null
   return (
     // On top of the markers, or the bar's dot would hide it once it's there.
-    <Vehicle id="ride" route={route} className="animate-ride z-1" style={{ animationDuration: `${lengthOf(route) / TAXI_SPEED}s` }}>
+    <Vehicle id="ride" route={route} className="animate-ride z-1" style={{ animationDuration: `${lengthOf(route) / RIDE_SPEED}s` }}>
       <Taxi />
     </Vehicle>
   )
@@ -120,7 +122,7 @@ function fromEdge(route: Spot[], view: Spot[], size: Size): Spot[] {
   const length = lengthOf(route)
   let hidden = 0
   while (hidden < length && !isInView(restOf(route, hidden)[0], camera, size)) hidden += 10
-  return restOf(route, Math.max(hidden - MAP_MOVE_SECONDS * TAXI_SPEED, 0))
+  return restOf(route, Math.max(hidden - MAP_MOVE_SECONDS * RIDE_SPEED, 0))
 }
 
 function Taxi() {

@@ -312,12 +312,12 @@ for (const { name, moment, target, isInView } of DRIVES) {
     expect(astray.filter((isAstray, i) => isAstray && astray[i + 1])).toEqual([])
     expect(astray.filter(Boolean).length).toBeLessThan(steps.length / 8)
 
-    // It's as fast as on its loop, 6.4 km in 47 seconds.
+    // It's twice as fast as on its loop, which is 6.4 km in 47 seconds.
     const speeds = steps.map(({ meters }) => meters * 10).toSorted((a, b) => a - b)
-    expect(speeds[speeds.length >> 1]).toBeGreaterThan(125)
-    expect(speeds[speeds.length >> 1]).toBeLessThan(145)
-    expect(speeds.at(-1)!).toBeLessThan(160)
-    expect(seconds).toBeGreaterThan(2)
+    expect(speeds[speeds.length >> 1]).toBeGreaterThan(255)
+    expect(speeds[speeds.length >> 1]).toBeLessThan(285)
+    expect(speeds.at(-1)!).toBeLessThan(310)
+    expect(seconds).toBeGreaterThan(1)
 
     // It stays parked next to the bar.
     const parked = await toSpot(page, middle(await boxOf(page, 'ride')), camera)
